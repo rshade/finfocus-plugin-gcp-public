@@ -802,7 +802,7 @@ go test -v ./internal/plugin/... -run TestEdgeCases
 
 **Implementation Details**:
 
-- **SDK does the validation logging**: The `pluginsdk.TracingUnaryServerInterceptor()` (registered by `Serve()`)
+- **SDK does the validation logging**: The `pluginsdk.TracingUnaryServerInterceptorWithLogger()` (registered by `Serve()`)
   automatically:
   1. Extracts host trace ID from gRPC metadata (key: `x-finfocus-trace-id`)
   2. Validates it (32-char lowercase hex via `pricing.ValidateTraceID()`)
@@ -837,7 +837,7 @@ go test -v ./internal/plugin/... -run TestTraceIDValidationFailure
 - `pluginsdk.NewValidationError(fieldName, constraint, actualValue, expectedValue string) *ValidationError`
 - `pluginsdk.TraceIDFromContext(ctx context.Context) string`
 - `pluginsdk.WithTrace(ctx context.Context, logger zerolog.Logger) zerolog.Logger`
-- `pluginsdk.TracingUnaryServerInterceptor()` (used by Serve, not called by plugin)
+- `pluginsdk.TracingUnaryServerInterceptorWithLogger()` (used by Serve, not called by plugin)
 
 **Dependencies**: P2.1, P2.2, P2.3, P3.3
 
@@ -895,7 +895,7 @@ All phases must be complete for release:
 - [ ] Phase 2: Resource estimation (Compute, Storage, SQL, cost breakdown)
 - [ ] Phase 3: Advanced features (caching, region validation, errors)
 - [ ] Phase 4: Testing (fixtures, integration, benchmarks)
-- [ ] Phase 5: Registry & release (registry entry, CI/CD, docs)
+- [ ] Phase 5: Release (CI/CD, docs). The registry entry (P5.1) follows the release, because it needs the assets
 - [ ] Phase 6: Documentation & hardening (contracts, edge cases, trace ID, logging)
 
 ## Success Metrics

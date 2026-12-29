@@ -49,3 +49,16 @@ Tested by: TestServedPluginInfo_AdvertisesProjectedCostsOnly
 - **THEN** the status code is `Unimplemented`
 
 Tested by: TestUnservedRPCs_ReturnUnimplemented
+
+### Requirement: One logger
+
+Every log line on stderr, including the lines the SDK server writes, SHALL carry the plugin name and
+follow `FINFOCUS_LOG_LEVEL`. Stdout SHALL hold only the `PORT=<n>` line.
+
+#### Scenario: The SDK answers a call
+
+- **WHEN** the running binary receives a `BatchCost` call, which the SDK answers and logs
+- **THEN** each line at level `info` has `plugin_name` set to `gcp-public`
+- **AND** nothing is logged at level `error`
+
+Tested by: TestBinary_SDKLogs_UseThePluginLogger, TestBinary_ServesPluginInfoAndShutsDownCleanly

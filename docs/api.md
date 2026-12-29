@@ -13,6 +13,7 @@ them.
 | `Supports` | Says whether the plugin can price a resource, with a reason when it cannot. |
 | `GetProjectedCost` | Returns a cost for a free resource type, and an error for anything else. |
 | `GetActualCost`, `GetPricingSpec`, `EstimateCost` | Not served. They return `UNIMPLEMENTED` and are not in the capabilities. |
+| Any other method | Not implemented here. The SDK answers with its default, such as an empty list or a per-item error in `BatchCost`. |
 
 ## Resource Types
 

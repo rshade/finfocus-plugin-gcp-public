@@ -77,6 +77,7 @@ func run() error {
 		Plugin:     gcpPlugin,
 		Port:       port,
 		PluginInfo: plugin.Info(version),
+		Logger:     &logger,
 	}
 	if strings.ToLower(os.Getenv("FINFOCUS_PLUGIN_WEB_ENABLED")) == "true" {
 		config.Web = pluginsdk.WebConfig{Enabled: true}

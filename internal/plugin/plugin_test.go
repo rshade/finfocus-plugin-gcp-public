@@ -75,13 +75,28 @@ func TestSupports_UnsupportedResource_ReturnsFalseWithReason(t *testing.T) {
 			"Cloud SQL pricing isn't available yet",
 		},
 		{"sql canonical", "gcp", "sql/databaseInstance", "Cloud SQL pricing isn't available yet"},
-		{"unknown type", "gcp", "gcp:unknown/type:Unknown", "unsupported resource type"},
-		{"network", "gcp", "gcp:compute/network:Network", "unsupported resource type"},
-		{"subnetwork", "gcp", "gcp:compute/subnetwork:Subnetwork", "unsupported resource type"},
-		{"paid firewall policy", "gcp", "gcp:compute/firewallPolicy:FirewallPolicy", "unsupported resource type"},
-		{"paid Cloud NAT", "gcp", "gcp:compute/routerNat:RouterNat", "unsupported resource type"},
-		{"empty type", "gcp", "", "unsupported resource type"},
-		{"other provider", "aws", "compute/instance", "provider must be 'gcp'"},
+		{"unknown type", "gcp", "gcp:unknown/type:Unknown", `unsupported resource type "gcp:unknown/type:Unknown"`},
+		{"network", "gcp", "gcp:compute/network:Network", `unsupported resource type "gcp:compute/network:Network"`},
+		{
+			"subnetwork",
+			"gcp",
+			"gcp:compute/subnetwork:Subnetwork",
+			`unsupported resource type "gcp:compute/subnetwork:Subnetwork"`,
+		},
+		{
+			"paid firewall policy",
+			"gcp",
+			"gcp:compute/firewallPolicy:FirewallPolicy",
+			`unsupported resource type "gcp:compute/firewallPolicy:FirewallPolicy"`,
+		},
+		{
+			"paid Cloud NAT",
+			"gcp",
+			"gcp:compute/routerNat:RouterNat",
+			`unsupported resource type "gcp:compute/routerNat:RouterNat"`,
+		},
+		{"empty type", "gcp", "", `unsupported resource type ""`},
+		{"other provider", "aws", "compute/instance", `provider must be "gcp", got "aws"`},
 	}
 
 	for _, tt := range tests {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"io"
 	"os"
@@ -51,13 +52,16 @@ func pluginEnv() []string {
 type runningPlugin struct {
 	cmd    *exec.Cmd
 	stdout *bufio.Reader
+	stderr *bytes.Buffer
 	port   string
 }
 
-func startPlugin(t *testing.T, binary string) *runningPlugin {
+func startPlugin(t *testing.T, binary string, env ...string) *runningPlugin {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), binary)
-	cmd.Env = pluginEnv()
+	cmd.Env = append(pluginEnv(), env...)
+	stderr := &bytes.Buffer{}
+	cmd.Stderr = stderr
 	pipe, err := cmd.StdoutPipe()
 	require.NoError(t, err)
 	require.NoError(t, cmd.Start())
@@ -74,19 +78,25 @@ func startPlugin(t *testing.T, binary string) *runningPlugin {
 	return &runningPlugin{
 		cmd:    cmd,
 		stdout: stdout,
+		stderr: stderr,
 		port:   strings.TrimSpace(strings.TrimPrefix(line, "PORT=")),
 	}
 }
 
-func servedInfo(t *testing.T, port string) (*pbc.NameResponse, *pbc.GetPluginInfoResponse) {
+func dialPlugin(t *testing.T, port string) pbc.CostSourceServiceClient {
 	t.Helper()
 	conn, err := grpc.NewClient("127.0.0.1:"+port, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	require.NoError(t, err)
-	defer conn.Close()
+	t.Cleanup(func() { _ = conn.Close() })
+	return pbc.NewCostSourceServiceClient(conn)
+}
+
+func servedInfo(t *testing.T, port string) (*pbc.NameResponse, *pbc.GetPluginInfoResponse) {
+	t.Helper()
 
 	ctx, cancel := context.WithTimeout(t.Context(), startupTimeout)
 	defer cancel()
-	client := pbc.NewCostSourceServiceClient(conn)
+	client := dialPlugin(t, port)
 	name, err := client.Name(ctx, &pbc.NameRequest{}, grpc.WaitForReady(true))
 	require.NoError(t, err)
 	info, err := client.GetPluginInfo(ctx, &pbc.GetPluginInfoRequest{})
@@ -124,4 +134,38 @@ func TestBinary_LinkerVersion_OverridesSourceVersion(t *testing.T) {
 
 	_, info := servedInfo(t, running.port)
 	assert.Equal(t, "9.8.7", info.GetVersion())
+}
+
+// BatchCost is answered by the SDK, which logs through ServeConfig.Logger.
+func TestBinary_SDKLogs_UseThePluginLogger(t *testing.T) {
+	tests := []struct {
+		level    string
+		wantLogs bool
+	}{
+		{level: "info", wantLogs: true},
+		{level: "error", wantLogs: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.level, func(t *testing.T) {
+			testBinary, err := os.Executable()
+			require.NoError(t, err)
+			running := startPlugin(t, testBinary, "FINFOCUS_LOG_LEVEL="+tt.level)
+
+			ctx, cancel := context.WithTimeout(t.Context(), startupTimeout)
+			defer cancel()
+			_, _ = dialPlugin(t, running.port).BatchCost(ctx, &pbc.BatchCostRequest{}, grpc.WaitForReady(true))
+
+			require.NoError(t, running.cmd.Process.Signal(syscall.SIGTERM))
+			require.NoError(t, running.cmd.Wait())
+			logs := strings.TrimSpace(running.stderr.String())
+			if !tt.wantLogs {
+				assert.Empty(t, logs)
+				return
+			}
+			assert.Contains(t, logs, "BatchCost")
+			for line := range strings.Lines(logs) {
+				assert.Contains(t, line, `"plugin_name":"gcp-public"`)
+			}
+		})
+	}
 }

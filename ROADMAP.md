@@ -15,9 +15,9 @@ No version is released. The plugin serves the FinFocus protocol, answers for VPC
 rules and Cloud Routers, which are free, and refuses everything else. It has no price for Compute Engine, Cloud Storage, or Cloud
 SQL.
 
-## Immediate Focus (v0.1.0)
+## Immediate Focus
 
-**Goal:** the first real prices.
+**Goal:** the first real prices. [TASKS.md](./TASKS.md) lists everything v0.1.0 needs.
 
 - [ ] Get a Google API key restricted to the Cloud Billing API, and choose the environment variable
   that carries it [S]
@@ -26,7 +26,6 @@ SQL.
 - [ ] Compute Engine: vCPU and memory rates by machine family and region (P1.3, P2.1) [L]
 - [ ] Compute Engine cost breakdown into `compute` and `memory` (P2.1a) [S]
 - [ ] In-memory price cache (P3.1) [S]
-- [ ] First release, through Release Please [S]
 
 ## Near-Term Vision
 

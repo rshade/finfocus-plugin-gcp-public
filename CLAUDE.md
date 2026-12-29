@@ -177,8 +177,10 @@ The secret does not exist yet, and neither does the GitHub repository.
 - Vale uses the tracked vocabulary `.vale/styles/config/vocabularies/FinFocus/accept.txt`. An entry
   also sets casing: write a proper name exactly, and give an ordinary word `(?i)`. Put identifiers in
   code spans.
-- Vale and markdownlint skip generated files. The same list is in the `Makefile`,
+- Vale and markdownlint skip generated files. The list is in the `Makefile`,
   `.github/workflows/lint-prose.yml`, and `.markdownlint-cli2.jsonc`; change all three together.
+  markdownlint also skips the delta specs in `openspec/changes/**/specs/`, whose format breaks MD041.
+  Vale still reads those.
 
 ## Workflows
 

@@ -1,3 +1,4 @@
+// Package plugin implements the FinFocus cost source service for Google Cloud.
 package plugin
 
 import (
@@ -19,9 +20,6 @@ const (
 	serviceCompute = "Compute Engine"
 	serviceStorage = "Cloud Storage"
 	serviceSQL     = "Cloud SQL"
-
-	reasonProvider    = "provider must be 'gcp'"
-	reasonUnsupported = "unsupported resource type"
 )
 
 // GCPPublicPlugin implements pluginsdk.Plugin for Google Cloud resources.
@@ -47,14 +45,14 @@ func (p *GCPPublicPlugin) Supports(_ context.Context, req *pbc.SupportsRequest) 
 	}
 
 	if resource.GetProvider() != providerGCP {
-		return &pbc.SupportsResponse{Supported: false, Reason: reasonProvider}, nil
+		return &pbc.SupportsResponse{Supported: false, Reason: providerReason(resource.GetProvider())}, nil
 	}
 
 	if _, free := pricing.LookupFree(resource.GetResourceType()); free {
 		return &pbc.SupportsResponse{Supported: true}, nil
 	}
 
-	reason := reasonUnsupported
+	reason := unsupportedReason(resource.GetResourceType())
 	if service, known := unpricedService(resource.GetResourceType()); known {
 		reason = unpricedReason(service)
 	}
@@ -76,6 +74,14 @@ func unpricedService(resourceType string) (string, bool) {
 	}
 }
 
+func providerReason(provider string) string {
+	return fmt.Sprintf("provider must be %q, got %q", providerGCP, provider)
+}
+
+func unsupportedReason(resourceType string) string {
+	return fmt.Sprintf("unsupported resource type %q", resourceType)
+}
+
 func unpricedReason(service string) string {
 	return service + " pricing isn't available yet"
 }
@@ -92,7 +98,7 @@ func (p *GCPPublicPlugin) GetProjectedCost(
 	}
 
 	if resource.GetProvider() != providerGCP {
-		return nil, status.Error(codes.InvalidArgument, reasonProvider)
+		return nil, status.Error(codes.InvalidArgument, providerReason(resource.GetProvider()))
 	}
 
 	if free, ok := pricing.LookupFree(resource.GetResourceType()); ok {
@@ -102,7 +108,7 @@ func (p *GCPPublicPlugin) GetProjectedCost(
 	service, known := unpricedService(resource.GetResourceType())
 	switch {
 	case !known:
-		return nil, status.Error(codes.InvalidArgument, reasonUnsupported)
+		return nil, status.Error(codes.InvalidArgument, unsupportedReason(resource.GetResourceType()))
 	case service == serviceCompute:
 		return p.estimateComputeInstance(resource)
 	default:

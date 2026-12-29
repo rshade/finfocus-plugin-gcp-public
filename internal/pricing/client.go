@@ -1,3 +1,4 @@
+// Package pricing holds what the plugin knows about Google Cloud prices.
 package pricing
 
 import (

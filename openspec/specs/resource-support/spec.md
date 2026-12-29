@@ -11,8 +11,10 @@ FinFocus core reads a zero cost as a real price and stops looking for another pl
 
 `Supports` SHALL succeed with `supported=false` and a reason for every resource the plugin cannot
 price. Compute Engine instances, Cloud Storage buckets, and Cloud SQL instances, by Pulumi token or
-short form, SHALL name the service in the reason. Any other type SHALL say `unsupported resource type`.
-A provider other than `gcp` SHALL say that the provider must be `gcp`.
+short form, SHALL name the service in the reason. Any other type SHALL be
+named in the reason as an unsupported resource type.
+A provider other than `gcp` SHALL say that the provider must be `gcp` and
+name the provider it received.
 
 #### Scenario: Known type without a price
 

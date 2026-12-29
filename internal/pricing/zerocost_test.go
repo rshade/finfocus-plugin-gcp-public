@@ -50,6 +50,10 @@ func TestLookupFree_MatchesExactTypesOnly(t *testing.T) {
 		{"COMPUTE/FIREWALL", ""},
 		{" compute/firewall", ""},
 		{"firewall", ""},
+		{"compute/firewal", ""},
+		{"compute/firewalls", ""},
+		{"gcp:compute/firewall:Firewal", ""},
+		{"gcp:compute/firewall", ""},
 		{"", ""},
 	}
 
