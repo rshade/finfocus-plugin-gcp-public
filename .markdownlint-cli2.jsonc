@@ -1,0 +1,20 @@
+{
+  // `openspec init` and the finfocus skill installer write these skill and
+  // command files and overwrite hand edits. Release Please writes CHANGELOG.md. OpenSpec delta
+  // specs start with `## ADDED Requirements` by format (MD041). None of them is
+  // project prose. Rules stay in .markdownlint.json. Keep this list in step
+  // with the Vale glob in the Makefile and lint-prose.yml.
+  "ignores": [
+    ".claude/skills/**",
+    ".claude/commands/opsx/**",
+    ".agents/skills/finfocus-*/**",
+    ".agents/skills/openspec-*/**",
+    ".gemini/**",
+    ".opencode/**",
+    "CHANGELOG.md",
+    "openspec/changes/archive/**",
+    "openspec/changes/**/specs/**",
+    "**/node_modules/**",
+    ".vale/**"
+  ]
+}

@@ -1,76 +1,81 @@
-.PHONY: all help develop build test lint lint-md lint-prose lint-yaml vuln release-check test-integration clean verify
+# Tools are pinned in mise.toml. Run `make ensure` once, then use an activated
+# mise shell, or prefix a target: `mise exec -- make lint`.
 
-all: build
+BINARY_NAME := finfocus-plugin-gcp-public
 
-help:
+# Generated, vendored and archived files that are not project prose. The same
+# glob is in .github/workflows/lint-prose.yml; .markdownlint-cli2.jsonc lists
+# the same paths for markdownlint.
+VALE_GLOB := !{.claude/skills/**,.claude/commands/opsx/**,.agents/skills/finfocus-*/**,.agents/skills/openspec-*/**,.gemini/**,.opencode/**,CHANGELOG.md,openspec/changes/archive/**,node_modules/**,.vale/**}
+
+.PHONY: all help ensure develop build test test-race test-integration fmt vet tidy \
+	lint lint-go lint-md lint-openspec lint-prose lint-prose-sync lint-yaml \
+	spec-check vuln release-check verify clean
+
+all: build ## Default target: build the plugin
+
+help: ## Show this help message
 	@echo "Available targets:"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
 
-ensure: ## Install development dependencies
-	@echo "Installing development dependencies..."
-	@go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
-	@echo "Dependencies installed successfully"
+ensure: ## Install the pinned tools and the Vale styles
+	mise install
+	mise exec -- vale sync
 
-develop: ensure ## Setup development environment
+develop: ensure ## Set up the development environment
 
 build: ## Build the plugin binary
-	@echo "Building finfocus-plugin-gcp-public..."
-	@go build -o finfocus-plugin-gcp-public ./cmd/finfocus-plugin-gcp-public
-	@echo "Binary built: finfocus-plugin-gcp-public"
-	@ls -lh finfocus-plugin-gcp-public
+	go build -o $(BINARY_NAME) ./cmd/$(BINARY_NAME)
 
 test: ## Run all tests
-	@echo "Running tests..."
-	@go test -v ./...
+	go test -v ./...
 
-test-race: ## Run tests with race detector
-	@echo "Running tests with race detector..."
-	@go test -v -race ./...
+test-race: ## Run all tests with the race detector
+	go test -v -race ./...
 
-test-integration: ## Run integration tests
-	@echo "Running integration tests..."
-	@go test -v -tags=integration ./...
+test-integration: ## Run all tests, including those tagged integration
+	go test -v -tags=integration ./...
 
-lint: ## Run linters (golangci-lint)
-	@echo "Running linters..."
-	@golangci-lint run ./...
-
-fmt: ## Format code
-	@echo "Formatting code..."
-	@go fmt ./...
-	@gofmt -s -w .
+fmt: ## Format Go code
+	gofmt -s -w .
 
 vet: ## Run go vet
-	@echo "Running go vet..."
-	@go vet ./...
+	go vet ./...
 
 tidy: ## Run go mod tidy
-	@echo "Running go mod tidy..."
-	@go mod tidy
+	go mod tidy
 
-lint-md: ## Lint markdown files
-	@echo "Running markdown linting..."
-	@markdownlint-cli2 "**/*.md" "#node_modules" "#.vale" || true
+lint: vet lint-go lint-md lint-openspec lint-prose lint-yaml ## Run every linter; any failure fails the target
 
-lint-prose: ## Lint prose (documentation)
-	@echo "Running prose linting..."
-	@vale ./TASKS.md ./CLAUDE.md ./README.md ./CHANGELOG.md || true
+lint-go: ## Lint Go code with golangci-lint
+	golangci-lint run --timeout=10m ./...
+
+lint-md: ## Lint Markdown files
+	markdownlint-cli2 "**/*.md"
+
+lint-openspec: ## Validate the OpenSpec specs and changes
+	openspec validate --all --strict --no-interactive
+
+lint-prose: ## Lint prose with Vale; only error-level findings fail
+	vale --glob='$(VALE_GLOB)' .
+
+lint-prose-sync: ## Download the Vale styles
+	vale sync
 
 lint-yaml: ## Lint GitHub workflow files
-	@echo "Running YAML linting..."
-	@actionlint || true
+	actionlint
 
-vuln: ## Check for vulnerabilities in dependencies
-	@echo "Checking for vulnerabilities..."
-	@govulncheck ./...
+spec-check: lint-openspec ## Validate specs and run the tests each requirement names
+	bash scripts/check-spec-tests.sh
 
-release-check: ## Verify goreleaser configuration
-	@echo "Checking goreleaser configuration..."
-	@goreleaser check
+vuln: ## Check dependencies and the standard library for known vulnerabilities
+	govulncheck ./...
 
-verify: vet lint test vuln ## Run all Go verifications (vet, lint, test, vuln)
+release-check: ## Verify the GoReleaser configuration
+	goreleaser check
+
+verify: lint test-race spec-check vuln build release-check ## Run every local gate
 
 clean: ## Remove build artifacts
-	@echo "Cleaning build artifacts..."
-	@rm -f finfocus-plugin-gcp-public
-	@go clean ./...
+	rm -rf $(BINARY_NAME) dist
+	go clean ./...

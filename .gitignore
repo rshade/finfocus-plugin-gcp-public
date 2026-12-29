@@ -6,43 +6,53 @@
 *.so.*
 *.dylib
 
-# Test binary
+# Test output
 *.test
-
-# Output of the go coverage tool
 *.out
-coverage.out
 
 # Dependency directories
 vendor/
+node_modules/
 
 # Go workspace file
 go.work
 
-# Misc
+# Editor and OS files
 .DS_Store
+Thumbs.db
 *.swp
 *.swo
 *~
 .vscode/
 .idea/
 
-# Build artifacts
-finfocus-plugin-gcp-public
-finfocus-plugin-gcp-public-*
-*.test
-bin/
-dist/
+# Build artifacts. Anchored to the repo root: an unanchored binary name also
+# hides cmd/finfocus-plugin-gcp-public/, and `cache/` would hide a package.
+/finfocus-plugin-gcp-public
+/finfocus-plugin-gcp-public-*
+/bin/
+/dist/
 
 # Data files
-data/
-cache/
+/data/
+/cache/
 
-# Temporary files
+# Temporary files and logs
 *.tmp
 *.bak
+*.log
 
-# Vale prose linting
-# Ignore downloaded style packages but keep custom vocabularies
-.vale/styles/
+# Environment variables
+.env*
+
+# Pull request drafts and Superpowers working files
+PR_MESSAGE.md
+.superpowers/
+
+# Vale styles (synced via `vale sync`; vocabulary files are tracked).
+# Git cannot re-include a path whose parent directory is excluded, so each
+# level is excluded with /* and the next one re-included.
+.vale/styles/*
+!.vale/styles/config/
+.vale/styles/config/*
 !.vale/styles/config/vocabularies/
