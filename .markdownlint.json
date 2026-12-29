@@ -1,0 +1,16 @@
+{
+  "MD013": false,
+  "MD033": {
+    "allowed_elements": [
+      "details",
+      "summary",
+      "strong",
+      "br"
+    ]
+  },
+  "MD036": false,
+  "MD060": false,
+  "MD024": {
+    "siblings_only": true
+  }
+}

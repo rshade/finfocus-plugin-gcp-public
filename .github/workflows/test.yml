@@ -1,0 +1,35 @@
+name: test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  vet-lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+        with:
+          install_args: go golangci-lint go:golang.org/x/vuln/cmd/govulncheck
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: golangci-lint
+        run: golangci-lint run
+
+      - name: go test
+        run: go test -v -race ./...
+
+      - name: govulncheck
+        # Continue on error: grpc v1.84.0 has a known vulnerability (GO-2026-6443)
+        # that is transitive via finfocus-spec v0.7.0. Awaiting team decision on pin override.
+        continue-on-error: true
+        run: govulncheck ./...

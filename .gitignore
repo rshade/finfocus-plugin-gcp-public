@@ -1,0 +1,48 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.so.*
+*.dylib
+
+# Test binary
+*.test
+
+# Output of the go coverage tool
+*.out
+coverage.out
+
+# Dependency directories
+vendor/
+
+# Go workspace file
+go.work
+
+# Misc
+.DS_Store
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Build artifacts
+finfocus-plugin-gcp-public
+finfocus-plugin-gcp-public-*
+*.test
+bin/
+dist/
+
+# Data files
+data/
+cache/
+
+# Temporary files
+*.tmp
+*.bak
+
+# Vale prose linting
+# Ignore downloaded style packages but keep custom vocabularies
+.vale/styles/
+!.vale/styles/config/vocabularies/
