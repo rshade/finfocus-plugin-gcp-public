@@ -5,46 +5,66 @@
 Give FinFocus honest Google Cloud estimates from public list prices, with an error instead of a
 guess wherever the plugin has no price.
 
-This project follows the **OpenSpec** change process (`openspec/specs/`). See
-[CONTEXT.md](./CONTEXT.md) for the boundaries and [TASKS.md](./TASKS.md) for the detailed tasks and
-the release rules. Work moves to GitHub issues when the repository is published.
+[CONTEXT.md](./CONTEXT.md) sets the boundaries. Each item links to a GitHub issue, which has the
+detail. A behavior change goes through **OpenSpec** (`openspec/specs/`). [docs/releasing.md](./docs/releasing.md)
+has the release rules.
+
+Effort: `[S]` is 1 to 2 hours, `[M]` half a day to a day, and `[L]` several days.
 
 ## Where It Stands
 
-No version is released. The plugin serves the FinFocus protocol, answers for VPC firewall
-rules and Cloud Routers, which are free, and refuses everything else. It has no price for Compute Engine, Cloud Storage, or Cloud
-SQL.
+No version is released. The plugin serves the FinFocus protocol, answers for VPC firewall rules and
+Cloud Routers, which are free, and refuses everything else. It has no price for Compute Engine, Cloud
+Storage, or Cloud SQL.
 
-## Immediate Focus
+## Immediate Focus (v0.1.0)
 
-**Goal:** the first real prices. [TASKS.md](./TASKS.md) lists everything v0.1.0 needs.
+**Goal:** the first real price, for Compute Engine. [#8](https://github.com/rshade/finfocus-plugin-gcp-public/issues/8) blocks everything else.
 
-- [ ] Get a Google API key restricted to the Cloud Billing API, and choose the environment variable
-  that carries it [S]
-- [ ] Cloud Billing Catalog API client: services, SKUs, paging, retry, and recorded responses
-  (P1.1, P1.2) [M]
-- [ ] Compute Engine: vCPU and memory rates by machine family and region (P1.3, P2.1) [L]
-- [ ] Compute Engine cost breakdown into `compute` and `memory` (P2.1a) [S]
-- [ ] In-memory price cache (P3.1) [S]
+- [ ] [#8](https://github.com/rshade/finfocus-plugin-gcp-public/issues/8) Google API key and its environment variable (needs the owner) [S]
+- [ ] [#9](https://github.com/rshade/finfocus-plugin-gcp-public/issues/9) Cloud Billing Catalog API client [M]
+- [ ] [#10](https://github.com/rshade/finfocus-plugin-gcp-public/issues/10) Service index by name and resource type [S]
+- [ ] [#11](https://github.com/rshade/finfocus-plugin-gcp-public/issues/11) Compute Engine vCPU and memory rates [M]
+- [ ] [#12](https://github.com/rshade/finfocus-plugin-gcp-public/issues/12) Compute Engine estimates [M]
+- [ ] [#13](https://github.com/rshade/finfocus-plugin-gcp-public/issues/13) Cost breakdown into compute and memory [S]
+- [ ] [#14](https://github.com/rshade/finfocus-plugin-gcp-public/issues/14) In-memory catalog cache [S]
 
-## Near-Term Vision
+## Near-Term Vision (v0.1.0 release)
 
-- [ ] Cloud Storage capacity by storage class (P2.2) [M]
-- [ ] Cloud SQL instances and storage (P2.3) [M]
-- [ ] Region checks in `Supports` (P3.2) [S]
-- [ ] Tests against FinFocus core with a recorded Pulumi plan (P4.1, P4.2) [M]
-- [ ] FinFocus registry entry and docs page, after a release has assets (P5.1) [S]
+**Goal:** Cloud Storage and Cloud SQL, then a release that people can install.
 
-## Future Vision
+- [ ] [#15](https://github.com/rshade/finfocus-plugin-gcp-public/issues/15) Cloud Storage capacity by storage class [M]
+- [ ] [#16](https://github.com/rshade/finfocus-plugin-gcp-public/issues/16) Cloud SQL instances and storage [M]
+- [ ] [#17](https://github.com/rshade/finfocus-plugin-gcp-public/issues/17) Region checks in `Supports` [S]
+- [ ] [#18](https://github.com/rshade/finfocus-plugin-gcp-public/issues/18) Errors for catalog failures and bad input [S]
+- [ ] [#19](https://github.com/rshade/finfocus-plugin-gcp-public/issues/19) Trace IDs in errors and logs [S]
+- [ ] [#20](https://github.com/rshade/finfocus-plugin-gcp-public/issues/20) Tests through FinFocus core with a recorded plan [M]
+- [ ] [#21](https://github.com/rshade/finfocus-plugin-gcp-public/issues/21) Benchmarks [S]
+- [ ] [#22](https://github.com/rshade/finfocus-plugin-gcp-public/issues/22) Installation, API key, and pricing documentation [S]
+- [ ] [#23](https://github.com/rshade/finfocus-plugin-gcp-public/issues/23) Publish v0.1.0 (needs the owner) [S]
+- [ ] [#24](https://github.com/rshade/finfocus-plugin-gcp-public/issues/24) FinFocus registry entry and docs page, after the release [S]
 
-- [ ] Committed use and sustained use discounts
-- [ ] Custom machine types, GPUs, and TPUs
-- [ ] Network egress
-- [ ] Terraform type resolution
-- [ ] Running-cost estimate in `GetActualCost`, scaled from list price as in azure-public
+## Future Vision (Long-Term)
+
+- [ ] [#25](https://github.com/rshade/finfocus-plugin-gcp-public/issues/25) Committed use discount prices [M]
+- [ ] [#26](https://github.com/rshade/finfocus-plugin-gcp-public/issues/26) Sustained use discounts [M]
+- [ ] [#27](https://github.com/rshade/finfocus-plugin-gcp-public/issues/27) Custom machine types [S]
+- [ ] [#28](https://github.com/rshade/finfocus-plugin-gcp-public/issues/28) GPUs and TPUs [L]
+- [ ] [#29](https://github.com/rshade/finfocus-plugin-gcp-public/issues/29) Network egress [L]
+- [ ] [#30](https://github.com/rshade/finfocus-plugin-gcp-public/issues/30) Terraform resource types [M]
+- [ ] [#31](https://github.com/rshade/finfocus-plugin-gcp-public/issues/31) Running-cost estimate in `GetActualCost`, scaled from list price [M]
+- [ ] [#32](https://github.com/rshade/finfocus-plugin-gcp-public/issues/32) FOCUS columns and lineage [S]
+- [ ] [#33](https://github.com/rshade/finfocus-plugin-gcp-public/issues/33) Spike: is there a citable source for carbon estimates? (at most one day)
+
+## Completed Milestones
+
+### 2026-Q4
+
+- [x] Plugin scaffold: protocol, free resource types, CI, release tooling, and OpenSpec. Finished 2026-12-29.
 
 ## Boundary Safeguards
 
-An item that needs billed spend, contract prices, or a billing-account role does not belong here;
-see the Hard No's in [CONTEXT.md](./CONTEXT.md). An item that needs a new protocol field starts in
-`finfocus-spec`.
+- **No billed spend, contract prices, or billing-account access.** [#31](https://github.com/rshade/finfocus-plugin-gcp-public/issues/31) scales list prices and says so.
+- **No budget alerts.** They need stored state and billed spend. FinFocus core owns budgets.
+- **No persistent storage, embedded price catalog, or infrastructure changes.**
+- An item that needs a new protocol field starts in `finfocus-spec`.
