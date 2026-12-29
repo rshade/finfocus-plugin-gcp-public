@@ -65,3 +65,17 @@ func TestLookupFree_MatchesExactTypesOnly(t *testing.T) {
 		})
 	}
 }
+
+// A type is free only after someone has read Google's page for it. This list is
+// that review: extend it together with the table, never to make the test pass.
+func TestFreeResources_MatchReviewedSources(t *testing.T) {
+	reviewed := map[string]string{
+		"compute/firewall": "https://cloud.google.com/firewall/pricing",
+		"compute/router":   "https://cloud.google.com/vpc/network-pricing",
+	}
+	got := map[string]string{}
+	for _, free := range FreeResources() {
+		got[free.Canonical] = free.Source
+	}
+	assert.Equal(t, reviewed, got)
+}

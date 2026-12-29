@@ -158,13 +158,8 @@ func TestGoreleaserConfig_UsesCurrentKeysAndTemplateFields(t *testing.T) {
 }
 
 func TestGoreleaserConfig_KeepsReleasePleaseNotes(t *testing.T) {
-	var config struct {
-		Release struct {
-			Mode string `yaml:"mode"`
-		} `yaml:"release"`
-	}
-	require.NoError(t, yaml.Unmarshal([]byte(readRepoFile(t, ".goreleaser.yaml")), &config))
-	assert.NotEqual(t, "replace", config.Release.Mode, "replace overwrites Release Please's notes")
+	assert.NotContains(t, parseYAML(t, readRepoFile(t, ".goreleaser.yaml")), "release",
+		"the defaults publish to Release Please's release and keep its notes")
 }
 
 func TestReleaseFiles_NeverUsePulumicostName(t *testing.T) {
@@ -294,6 +289,7 @@ func TestReleaseWorkflow_ChecksAndPassesTheTag(t *testing.T) {
 			Steps []struct {
 				Run  string            `yaml:"run"`
 				Uses string            `yaml:"uses"`
+				With map[string]string `yaml:"with"`
 				Env  map[string]string `yaml:"env"`
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
@@ -315,6 +311,9 @@ func TestReleaseWorkflow_ChecksAndPassesTheTag(t *testing.T) {
 				assert.False(t, accepts.MatchString(tag), "%s must be rejected", tag)
 			}
 			checked = true
+		}
+		if strings.HasPrefix(step.Uses, "actions/checkout@") {
+			assert.Equal(t, "refs/tags/${{ env.RELEASE_TAG }}", step.With["ref"])
 		}
 		if strings.HasPrefix(step.Uses, "goreleaser/goreleaser-action@") {
 			assert.True(t, checked, "the tag check must run before GoReleaser")
@@ -338,6 +337,8 @@ func TestReleasePleaseWorkflow_TriggersPermissionsAndToken(t *testing.T) {
 		"workflow_dispatch": nil,
 	}, workflow["on"])
 	assert.Equal(t, []string{"secrets.RELEASE_PLEASE_TOKEN"}, secretsIn(content))
+	assert.Regexp(t, `(?m)^\s+token: \$\{\{ secrets\.RELEASE_PLEASE_TOKEN \}\}$`, content,
+		"a fallback never helps: an expired token is not empty")
 }
 
 func secretsIn(content string) []string {

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -58,7 +59,11 @@ type runningPlugin struct {
 
 func startPlugin(t *testing.T, binary string, env ...string) *runningPlugin {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), binary)
+	return startCommand(t, exec.CommandContext(t.Context(), binary), env...)
+}
+
+func startCommand(t *testing.T, cmd *exec.Cmd, env ...string) *runningPlugin {
+	t.Helper()
 	cmd.Env = append(pluginEnv(), env...)
 	stderr := &bytes.Buffer{}
 	cmd.Stderr = stderr
@@ -168,4 +173,18 @@ func TestBinary_SDKLogs_UseThePluginLogger(t *testing.T) {
 			}
 		})
 	}
+}
+
+// FinFocus core picks the port and passes it with --port.
+func TestBinary_PortFlag_IsUsed(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	_, port, err := net.SplitHostPort(listener.Addr().String())
+	require.NoError(t, err)
+	require.NoError(t, listener.Close())
+
+	testBinary, err := os.Executable()
+	require.NoError(t, err)
+	running := startCommand(t, exec.CommandContext(t.Context(), testBinary, "--port", port))
+	assert.Equal(t, port, running.port)
 }

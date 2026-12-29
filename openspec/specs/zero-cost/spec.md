@@ -24,7 +24,7 @@ The table SHALL hold these types:
   note on what is billed separately
 - **AND** no short form appears twice
 
-Tested by: TestFreeResources_EveryEntry_IsDocumentedAndUnique, TestManifest_CommittedFiles_MatchPlugin
+Tested by: TestFreeResources_EveryEntry_IsDocumentedAndUnique, TestFreeResources_MatchReviewedSources, TestManifest_CommittedFiles_MatchPlugin
 
 ### Requirement: Free types match exactly
 
