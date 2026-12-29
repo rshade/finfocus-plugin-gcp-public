@@ -15,7 +15,7 @@ golangci-lint = "2.16.0"
 
 # Release archives. release.yml runs the newest v2; this pin is what
 # `make release-check` and the Build job use.
-goreleaser = "2.20.6"
+goreleaser = "2.20.7"
 
 # ------------------------------------------------------------------ docs & lint
 
