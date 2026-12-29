@@ -1,4 +1,4 @@
-package main
+package internal_test
 
 import (
 	"bytes"
@@ -35,11 +35,11 @@ func TestGoreleaserAssetNameFormat(t *testing.T) {
 	var config struct {
 		ProjectName string `yaml:"project_name"`
 		Archives    []struct {
-			NameTemplate   string `yaml:"name_template"`
-			Format         string `yaml:"format"`
+			NameTemplate   string   `yaml:"name_template"`
+			Formats        []string `yaml:"formats"`
 			FormatOverride []struct {
-				Goos   string `yaml:"goos"`
-				Format string `yaml:"format"`
+				Goos    string   `yaml:"goos"`
+				Formats []string `yaml:"formats"`
 			} `yaml:"format_overrides"`
 		} `yaml:"archives"`
 	}
@@ -99,16 +99,18 @@ func TestGoreleaserAssetNameFormat(t *testing.T) {
 			baseName := buf.String()
 			require.NotEmpty(t, baseName, "rendered name must not be empty")
 
-			// Determine extension based on format_overrides
-			ext := ".tar.gz" // default
+			formats := archive.Formats
 			for _, override := range archive.FormatOverride {
 				if override.Goos == tc.goos {
-					if override.Format == "zip" {
-						ext = ".zip"
-					}
-					break
+					formats = override.Formats
 				}
 			}
+			// The installer extracts zip on Windows and tar.gz elsewhere.
+			ext := ".tar.gz"
+			if tc.goos == "windows" {
+				ext = ".zip"
+			}
+			require.Equal(t, []string{strings.TrimPrefix(ext, ".")}, formats)
 
 			// Final asset name with extension
 			assetName := baseName + ext

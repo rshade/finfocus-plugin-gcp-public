@@ -1,0 +1,33 @@
+installation:
+  installation_method: binary
+metadata:
+  author: Richard Shade
+  description: Estimates GCP resource costs from Google Cloud public pricing
+  keywords:
+    - finfocus
+    - cost
+    - plugin
+    - gcp
+  license: Apache-2.0
+  name: gcp-public
+  repository: https://github.com/rshade/finfocus-plugin-gcp-public
+  version: 0.0.0
+specification:
+  capabilities:
+    - projected_costs
+  service_definition:
+    methods:
+      - Name
+      - Supports
+      - GetProjectedCost
+      - GetPluginInfo
+    package_name: finfocus.v1
+    service_name: CostSourceService
+  spec_version: 0.8.9
+  supported_providers:
+    - gcp
+  supported_resources:
+    gcp:
+      resource_types:
+        - compute/firewall
+        - compute/router

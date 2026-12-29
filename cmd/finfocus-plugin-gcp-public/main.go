@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"os"
 	"os/signal"
 	"strconv"
@@ -16,7 +17,8 @@ import (
 	"github.com/rshade/finfocus-plugin-gcp-public/internal/pricing"
 )
 
-var version = "0.1.0-dev"
+// version is overridden by GoReleaser through -X main.version.
+var version = plugin.Version
 
 func main() {
 	if err := run(); err != nil {
@@ -34,12 +36,12 @@ func run() error {
 		}
 	}
 
-	logger := pluginsdk.NewPluginLogger("gcp-public", version, level, nil)
+	logger := pluginsdk.NewPluginLogger(plugin.Name, version, level, nil)
 
 	pricingClient, err := pricing.NewClient(logger)
 	if err != nil {
 		logger.Error().Err(err).Msg("failed to initialize pricing client")
-		return err
+		return fmt.Errorf("initialize pricing client: %w", err)
 	}
 
 	logger.Info().Msg("plugin started")
@@ -58,7 +60,7 @@ func run() error {
 		logger.Debug().Msg("using ephemeral port")
 	}
 
-	gcpPlugin := plugin.NewGCPPublicPlugin(version, pricingClient, logger)
+	gcpPlugin := plugin.NewGCPPublicPlugin(pricingClient)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -71,32 +73,20 @@ func run() error {
 		cancel()
 	}()
 
-	webEnabled := strings.ToLower(os.Getenv("FINFOCUS_PLUGIN_WEB_ENABLED")) == "true"
-
 	config := pluginsdk.ServeConfig{
-		Plugin: gcpPlugin,
-		Port:   port,
-		PluginInfo: &pluginsdk.PluginInfo{
-			Name:        "finfocus-plugin-gcp-public",
-			Version:     version,
-			SpecVersion: pluginsdk.SpecVersion,
-			Providers:   []string{"gcp"},
-			Metadata: map[string]string{
-				"type": "public-pricing-fallback",
-			},
-		},
+		Plugin:     gcpPlugin,
+		Port:       port,
+		PluginInfo: plugin.Info(version),
 	}
-
-	webConfig := parseWebConfig(webEnabled, logger)
-	if webConfig.Enabled {
-		config.Web = *webConfig
+	if strings.ToLower(os.Getenv("FINFOCUS_PLUGIN_WEB_ENABLED")) == "true" {
+		config.Web = pluginsdk.WebConfig{Enabled: true}
 		logger.Info().Msg("web serving enabled with multi-protocol support")
 	}
 
 	err = pluginsdk.Serve(ctx, config)
 	if err != nil {
 		logger.Error().Err(err).Msg("server error")
-		return err
+		return fmt.Errorf("serve plugin: %w", err)
 	}
 
 	return nil
@@ -124,11 +114,4 @@ func parseDeprecatedPort(logger zerolog.Logger) int {
 	}
 
 	return 0
-}
-
-func parseWebConfig(enabled bool, _ zerolog.Logger) *pluginsdk.WebConfig {
-	if !enabled {
-		return &pluginsdk.WebConfig{Enabled: false}
-	}
-	return &pluginsdk.WebConfig{Enabled: true}
 }
