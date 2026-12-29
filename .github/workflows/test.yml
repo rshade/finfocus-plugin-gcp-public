@@ -1,4 +1,4 @@
-name: test
+name: Test
 
 on:
   push:
@@ -10,26 +10,81 @@ permissions:
   contents: read
 
 jobs:
-  vet-lint-test:
+  test:
+    name: Test
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: jdx/mise-action@v2
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Mise
+        uses: jdx/mise-action@v5
         with:
           install_args: go golangci-lint go:golang.org/x/vuln/cmd/govulncheck
 
-      - name: go vet
-        run: go vet ./...
-
-      - name: golangci-lint
-        run: golangci-lint run
-
-      - name: go test
+      - name: Run Go tests
         run: go test -v -race ./...
 
-      - name: govulncheck
-        # Continue on error: grpc v1.84.0 has a known vulnerability (GO-2026-6443)
-        # that is transitive via finfocus-spec v0.7.0. Awaiting team decision on pin override.
-        continue-on-error: true
+      - name: Run Go vet
+        run: go vet ./...
+
+      - name: Run govulncheck
         run: govulncheck ./...
+
+      - name: Run golangci-lint
+        run: golangci-lint run --timeout=10m ./...
+
+  openspec:
+    name: OpenSpec
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Mise
+        uses: jdx/mise-action@v5
+        with:
+          install_args: go node npm:@fission-ai/openspec
+
+      - name: Validate specs
+        run: openspec validate --all --strict --no-interactive
+
+      - name: Check every requirement names a passing test
+        run: bash scripts/check-spec-tests.sh
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Mise
+        uses: jdx/mise-action@v5
+        with:
+          install_args: actionlint
+
+      - name: Run actionlint
+        run: actionlint
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Mise
+        uses: jdx/mise-action@v5
+        with:
+          install_args: go goreleaser
+
+      - name: Build the plugin
+        run: make build
+
+      - name: Verify goreleaser config
+        run: goreleaser check

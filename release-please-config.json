@@ -36,6 +36,19 @@
         }
       ],
       "package-name": "finfocus-plugin-gcp-public",
+      "extra-files": [
+        "internal/plugin/version.go",
+        {
+          "type": "json",
+          "path": "manifest.json",
+          "jsonpath": "$.metadata.version"
+        },
+        {
+          "type": "yaml",
+          "path": "manifest.yaml",
+          "jsonpath": "$.metadata.version"
+        }
+      ],
       "include-component-in-tag": false,
       "initial-version": "0.1.0"
     }
