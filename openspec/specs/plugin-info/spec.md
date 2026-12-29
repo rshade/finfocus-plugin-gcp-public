@@ -52,8 +52,9 @@ Tested by: TestUnservedRPCs_ReturnUnimplemented
 
 ### Requirement: One logger
 
-Every log line on stderr, including the lines the SDK server writes, SHALL carry the plugin name and
-follow `FINFOCUS_LOG_LEVEL`. Stdout SHALL hold only the `PORT=<n>` line.
+The plugin and the SDK server SHALL write their log lines through one logger, which carries the plugin
+name and follows `FINFOCUS_LOG_LEVEL`. Stdout SHALL hold only the `PORT=<n>` line. The SDK warning
+about a legacy `PULUMICOST_*` variable is outside this logger.
 
 #### Scenario: The SDK answers a call
 

@@ -35,5 +35,7 @@ document it here.
 
 - **stdout** carries one line, `PORT=<n>`. FinFocus core reads it to find the server.
 - **stderr** carries the logs, one JSON object per line, with `plugin_name` and `plugin_version`.
+  The one exception is the SDK warning about a legacy `PULUMICOST_*` variable, which has neither and
+  ignores the log level.
 
 The server listens on 127.0.0.1 only.
