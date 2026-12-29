@@ -33,7 +33,7 @@ node = "24"
 actionlint = "1.7.12"
 
 # Prose linting for documentation.
-vale = "3.24.0"
+vale = "3.33.2"
 
 # Posts Vale findings as review comments on GitHub pull requests.
 "aqua:reviewdog/reviewdog" = "0.21.3"
