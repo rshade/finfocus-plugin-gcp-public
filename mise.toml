@@ -20,7 +20,7 @@ goreleaser = "2.20.6"
 # ------------------------------------------------------------------ docs & lint
 
 # Runtime for the npm tools below and for `npm ci` in commitlint.yml.
-node = "24"
+node = "26"
 
 # Markdown linting CLI.
 "npm:markdownlint-cli2" = "0.24.2"
