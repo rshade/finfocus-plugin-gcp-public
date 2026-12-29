@@ -122,6 +122,35 @@ func TestGoreleaserConfig_ShipsArchivesAndChecksumsOnly(t *testing.T) {
 	assert.Equal(t, "finfocus-plugin-gcp-public", config["project_name"])
 }
 
+// FinFocus core finds a release asset by platform and verifies it against
+// checksums.txt, so each of these values is part of the install contract.
+func TestGoreleaserConfig_BuildsWhatTheInstallerExpects(t *testing.T) {
+	var config struct {
+		Builds []struct {
+			Main    string   `yaml:"main"`
+			Binary  string   `yaml:"binary"`
+			Goos    []string `yaml:"goos"`
+			Goarch  []string `yaml:"goarch"`
+			Ldflags []string `yaml:"ldflags"`
+		} `yaml:"builds"`
+		Checksum struct {
+			NameTemplate string `yaml:"name_template"`
+			Algorithm    string `yaml:"algorithm"`
+		} `yaml:"checksum"`
+	}
+	require.NoError(t, yaml.Unmarshal([]byte(readRepoFile(t, ".goreleaser.yaml")), &config))
+
+	require.Len(t, config.Builds, 1)
+	build := config.Builds[0]
+	assert.Equal(t, "./cmd/finfocus-plugin-gcp-public", build.Main)
+	assert.Equal(t, "finfocus-plugin-gcp-public", build.Binary)
+	assert.ElementsMatch(t, []string{"linux", "darwin", "windows"}, build.Goos)
+	assert.ElementsMatch(t, []string{"amd64", "arm64"}, build.Goarch)
+	assert.Contains(t, strings.Join(build.Ldflags, " "), "-X main.version={{ .Version }}")
+	assert.Equal(t, "checksums.txt", config.Checksum.NameTemplate)
+	assert.Equal(t, "sha256", config.Checksum.Algorithm)
+}
+
 func TestGoreleaserConfig_UsesCurrentKeysAndTemplateFields(t *testing.T) {
 	content := readRepoFile(t, ".goreleaser.yaml")
 	assert.NotRegexp(t, `(?m)^[\s-]*format:`, content, "deprecated: use formats")
@@ -256,6 +285,47 @@ func TestReleaseWorkflow_InstallsGoThroughMise(t *testing.T) {
 	assert.True(t, installsGo, "release.yml must install Go with jdx/mise-action")
 }
 
+// GoReleaser rejects a tag that is not semver, and picks a tag by sort order
+// when a commit carries two, so the workflow must check the tag and pass it on.
+func TestReleaseWorkflow_ChecksAndPassesTheTag(t *testing.T) {
+	var workflow struct {
+		Jobs map[string]struct {
+			Env   map[string]string `yaml:"env"`
+			Steps []struct {
+				Run  string            `yaml:"run"`
+				Uses string            `yaml:"uses"`
+				Env  map[string]string `yaml:"env"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	content := readRepoFile(t, ".github", "workflows", "release.yml")
+	require.NoError(t, yaml.Unmarshal([]byte(content), &workflow))
+
+	job, ok := workflow.Jobs["goreleaser"]
+	require.True(t, ok)
+	assert.Equal(t, "${{ inputs.tag || github.event.release.tag_name }}", job.Env["RELEASE_TAG"])
+
+	guard := regexp.MustCompile(`! "\$RELEASE_TAG" =~ (\S+) \]\]; then\s[^}]*exit 1`)
+	checked, released := false, false
+	for _, step := range job.Steps {
+		if match := guard.FindStringSubmatch(step.Run); match != nil {
+			accepts := regexp.MustCompile(match[1])
+			assert.True(t, accepts.MatchString("v0.1.0"))
+			for _, tag := range []string{"0.1.0", "v0.1", "finfocus-plugin-gcp-public-v0.1.0"} {
+				assert.False(t, accepts.MatchString(tag), "%s must be rejected", tag)
+			}
+			checked = true
+		}
+		if strings.HasPrefix(step.Uses, "goreleaser/goreleaser-action@") {
+			assert.True(t, checked, "the tag check must run before GoReleaser")
+			assert.Equal(t, "${{ env.RELEASE_TAG }}", step.Env["GORELEASER_CURRENT_TAG"])
+			released = true
+		}
+	}
+	assert.True(t, checked, "release.yml must reject a tag that is not vX.Y.Z")
+	assert.True(t, released, "release.yml must run GoReleaser")
+}
+
 func TestReleasePleaseWorkflow_TriggersPermissionsAndToken(t *testing.T) {
 	content := readRepoFile(t, ".github", "workflows", "release-please.yml")
 	workflow := parseYAML(t, content)
@@ -272,6 +342,14 @@ func TestReleasePleaseWorkflow_TriggersPermissionsAndToken(t *testing.T) {
 
 func secretsIn(content string) []string {
 	return regexp.MustCompile(`secrets\.\w+`).FindAllString(content, -1)
+}
+
+func TestChecks_CannotHideFailures(t *testing.T) {
+	assert.NotRegexp(t, `\|\|\s*(true|:)|2>\s*/dev/null|(?m)^\t@?-`, readRepoFile(t, "Makefile"))
+	for name, content := range workflows(t) {
+		assert.NotContains(t, content, "continue-on-error", name)
+		assert.NotRegexp(t, `\|\|\s*(true|:)|2>\s*/dev/null`, content, name)
+	}
 }
 
 func TestMarkdownlint_IgnoresGeneratedChangelog(t *testing.T) {
