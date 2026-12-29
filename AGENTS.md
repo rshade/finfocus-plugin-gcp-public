@@ -2,7 +2,7 @@
 
 Guidance for coding agents in `finfocus-plugin-gcp-public`, a FinFocus cost plugin for Google Cloud.
 [CLAUDE.md](./CLAUDE.md) has the detail behind each section, [CONTEXT.md](./CONTEXT.md) the scope,
-and the [constitution](./.specify/memory/constitution.md) the rules that win when documents disagree.
+and [`openspec/config.yaml`](./openspec/config.yaml) the rules that win when documents disagree.
 
 ## Current State
 
@@ -50,5 +50,5 @@ See [CLAUDE.md](./CLAUDE.md#openspec). Run the CLI as `mise exec -- openspec ...
 - `.agents/skills/finfocus-plugin-dev/`: add or change pricing logic.
 - `.agents/skills/finfocus-plugin-upgrade/`: move to a newer `finfocus-spec`.
 
-The OpenSpec skills are in `.claude/skills/openspec-*`. Read those `SKILL.md` files when your agent
+The OpenSpec skills are in `.agents/skills/openspec*`. Read those `SKILL.md` files when your agent
 has no copy of its own.

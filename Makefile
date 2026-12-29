@@ -6,7 +6,7 @@ BINARY_NAME := finfocus-plugin-gcp-public
 # Generated, vendored and archived files that are not project prose. The same
 # glob is in .github/workflows/lint-prose.yml; .markdownlint-cli2.jsonc lists
 # the same paths for markdownlint, plus OpenSpec delta specs.
-VALE_GLOB := !{.claude/skills/**,.claude/commands/opsx/**,.agents/skills/finfocus-*/**,.agents/skills/openspec-*/**,.gemini/**,.opencode/**,CHANGELOG.md,openspec/changes/archive/**,node_modules/**,.vale/**}
+VALE_GLOB := !{.claude/skills/**,.agents/skills/finfocus-*/**,.agents/skills/openspec*/**,CHANGELOG.md,openspec/changes/archive/**,node_modules/**,.vale/**}
 
 .PHONY: all help ensure develop build test test-race test-integration fmt vet tidy \
 	lint lint-go lint-md lint-openspec lint-prose lint-prose-sync lint-yaml \
