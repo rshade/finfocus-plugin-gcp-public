@@ -139,7 +139,7 @@ linters:
             - "!**/main.go"
           deny:
             - pkg: log$
-              desc: Use log/slog instead
+              desc: Use github.com/rs/zerolog instead (project standard)
 
     embeddedstructfieldcheck:
       forbid-mutex: true
