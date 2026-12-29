@@ -34,10 +34,8 @@ git worktree list
 git fetch origin
 ```
 
-If `gh repo view` fails or `origin` is missing, the GitHub repository does not
-exist yet or you cannot see it. Report that and stop: this workflow needs GitHub
-issues. Do not create the repository, add a remote, or push. Until then, work
-comes from [TASKS.md](../../TASKS.md) at the user's request.
+If `gh repo view` fails or `origin` is missing, report that and stop: this
+workflow needs GitHub issues. Do not create a repository or add a remote.
 
 Confirm `origin` points to this plugin before using `origin/main`. Work in an
 isolated worktree; preserve existing tracked and untracked changes in the

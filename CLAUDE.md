@@ -9,8 +9,8 @@ as a child process and calls `finfocus.v1.CostSourceService` over gRPC. Its one 
 
 **State:** the plugin quotes only two free resource types: VPC firewall rules and Cloud Routers
 (`internal/pricing/zerocost.go`). Compute Engine, Cloud Storage, and Cloud SQL answer unsupported,
-because the pricing client has no data source yet. [TASKS.md](./TASKS.md) has the work in order,
-[ROADMAP.md](./ROADMAP.md) the priorities, and [CONTEXT.md](./CONTEXT.md) the boundaries.
+because the pricing client has no data source yet. [ROADMAP.md](./ROADMAP.md) has the
+priorities and links the GitHub issues, and [CONTEXT.md](./CONTEXT.md) the boundaries.
 
 ## Commands
 
@@ -141,7 +141,7 @@ go test ./internal/plugin -run TestManifest_CommittedFiles -update-manifest
 
 ## Releases
 
-Read "Release and tag rules" in [TASKS.md](./TASKS.md) before you touch release tooling. It is
+Read [docs/releasing.md](./docs/releasing.md) before you touch release tooling. It is
 ask-first.
 
 - `internal/plugin/version.go` is the only version source. Release Please bumps it and both manifests
@@ -172,7 +172,7 @@ release gets no binaries.
   variables, Actions, and runs `Release Please` with `workflow_dispatch` to confirm. Agents never read
   or set it.
 
-The secret does not exist yet, and neither does the GitHub repository.
+Issue [#23](https://github.com/rshade/finfocus-plugin-gcp-public/issues/23) tracks adding the secret and the first release.
 
 ## Prose and Markdown
 
@@ -187,7 +187,7 @@ The secret does not exist yet, and neither does the GitHub repository.
 ## Workflows
 
 - **Work a roadmap issue:** `/pick-issue [N]` (`.claude/commands/pick-issue.md`, with a Codex wrapper
-  in `.agents/skills/pick-issue/`). It needs the GitHub repository to exist.
+  in `.agents/skills/pick-issue/`).
 - **Reviews:** review locally before a push. Never request a GitHub Copilot review.
 
 ## Related Repositories

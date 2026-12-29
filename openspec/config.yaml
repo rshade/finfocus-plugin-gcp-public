@@ -79,4 +79,4 @@ operations:
     guidance:
       - 'Before archiving, make verify must pass. It covers the linters, race tests, spec checks, vulnerability scan, build and GoReleaser check.'
       - 'The archive lands in the same commit as the code. Commits follow Conventional Commits and pass commitlint.'
-      - 'Release Please owns CHANGELOG.md, the release manifest, the tag and the release. Never create or edit them by hand. The rules are in TASKS.md, "Release and tag rules".'
+      - 'Release Please owns CHANGELOG.md, the release manifest, the tag and the release. Never create or edit them by hand. The rules are in docs/releasing.md.'

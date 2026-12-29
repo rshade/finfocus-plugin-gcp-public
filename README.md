@@ -87,8 +87,8 @@ manifest.json, manifest.yaml      Plugin description, generated from the code
 ```
 
 Behavior changes go through [OpenSpec](https://github.com/Fission-AI/OpenSpec).
-[CLAUDE.md](./CLAUDE.md) explains the process and the release setup, and [TASKS.md](./TASKS.md) lists
-the open work.
+[CLAUDE.md](./CLAUDE.md) explains the process and the release setup, and [ROADMAP.md](./ROADMAP.md) links
+the open issues.
 
 ## License
 
