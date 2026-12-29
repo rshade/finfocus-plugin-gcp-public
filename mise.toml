@@ -41,4 +41,4 @@ vale = "3.24.0"
 # ---------------------------------------------------------------- openspec
 
 # Spec-driven change process. The tool id is not `openspec`.
-"npm:@fission-ai/openspec" = "2.4.2"
+"npm:@fission-ai/openspec" = "2.5.0"
