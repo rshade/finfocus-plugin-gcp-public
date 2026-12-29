@@ -1,221 +1,197 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code when working with the finfocus-plugin-gcp-public repository.
+Guidance for Claude Code, and for any coding agent, in `finfocus-plugin-gcp-public`.
 
 ## Project Overview
 
-This is `finfocus-plugin-gcp-public`, a FinFocus plugin that estimates GCP resource costs using the Google Cloud Billing Catalog API public pricing data. The plugin implements the gRPC CostSourceService protocol and is invoked as a separate process by FinFocus core.
+A FinFocus plugin that estimates Google Cloud costs from public list prices. FinFocus core starts it
+as a child process and calls `finfocus.v1.CostSourceService` over gRPC. Its one name is `gcp-public`.
 
-## Quick Reference
+**State:** the plugin quotes only two free resource types: VPC firewall rules and Cloud Routers
+(`internal/pricing/zerocost.go`). Compute Engine, Cloud Storage, and Cloud SQL answer unsupported,
+because the pricing client has no data source yet. [TASKS.md](./TASKS.md) has the work in order,
+[ROADMAP.md](./ROADMAP.md) the priorities, and [CONTEXT.md](./CONTEXT.md) the boundaries.
+
+## Commands
+
+Tools are pinned in `mise.toml`. Run `make ensure` once. Outside an activated mise shell, prefix a
+target: `mise exec -- make lint`.
 
 ```bash
-# Initial setup
-make develop
+make build             # Build ./finfocus-plugin-gcp-public
+make test              # Go tests; make test-race adds the race detector
+make lint              # vet, golangci-lint, markdownlint, OpenSpec, Vale, actionlint
+make spec-check        # Validate the specs and run every test they name
+make vuln              # govulncheck
+make release-check     # goreleaser check
+make verify            # Every local gate; run it before a commit
+make test-integration  # Adds tests tagged integration
 
-# Daily development
-make build          # Build the plugin
-make test           # Run tests
-make lint           # Run linter
-
-# Single test
-go test -v ./internal/plugin/... -run TestMyFunction
-
-# Verification (all checks)
-make verify
+go test -v ./internal/plugin/... -run TestName   # One test
 ```
+
+Every step of `make lint` can fail the target. Vale fails it on error-level findings only and prints
+the rest as warnings.
 
 ## Code Style
 
-Go 1.27.1 with standard conventions. Key patterns:
+- Go 1.27.1 is the language version in `go.mod`. `mise.toml` pins the newer 1.27.5 toolchain, so
+  govulncheck reports no fixed standard-library issue.
+- Return errors; do not panic. Do not ignore an error.
+- Log with `zerolog` to stderr, with structured fields. Print nothing to stdout: the SDK writes the
+  one `PORT=<n>` line there.
+- Use `math/rand/v2`, not `math/rand`.
+- Tests use testify, are table-driven for variations, and never use the network.
 
-- **Error Handling**: Return errors, don't panic (except programmer errors)
-- **Logging**: Use zerolog for structured logging (stderr only, never stdout except PORT)
-- **Interfaces**: Accept interfaces, return concrete types
-- **Concurrency**: Use context for cancellation, handle goroutine cleanup
-- **Testing**: Use testify require/assert, write integration tests
-
-## Build Commands
-
-```bash
-make all               # Default target - builds the plugin
-make help              # Show all targets
-make ensure            # Install development dependencies
-make develop           # Setup development environment
-make build             # Build the plugin binary
-make test              # Run all tests
-make test-race         # Run tests with race detector
-make test-integration  # Run integration tests
-make lint              # Run golangci-lint
-make fmt               # Format code (gofmt)
-make vet               # Run go vet
-make tidy              # Run go mod tidy
-make verify            # Run all verifications (vet, lint, test)
-make clean             # Remove build artifacts
-```
-
-## Architecture
-
-### Plugin Protocol
-
-- Implements **CostSourceService** from finfocus-spec v0.7.0 proto
-- Uses pluginsdk from finfocus-spec SDK for lifecycle management
-- Announces port to stdout on startup: `PORT=<port>`
-- Serves gRPC on 127.0.0.1 loopback only
-- Handles SIGTERM/SIGINT for graceful shutdown
-
-### Key RPC Methods
-
-- **Name()**: Returns "gcp-public"
-- **Supports()**: Checks if resource type/provider is supported
-- **GetProjectedCost()**: Returns cost estimate for a resource
-
-### Pricing Client
-
-The pricing client:
-
-1. Fetches data from Google Cloud Billing Catalog API (public endpoint)
-2. Caches pricing data in memory
-3. Provides lookup methods for specific services
-4. Is thread-safe for concurrent RPC calls
-
-## Directory Structure
+## Layout
 
 ```text
-cmd/
-  finfocus-plugin-gcp-public/
-    main.go                 # Entry point, logging setup, port handling
-
-internal/
-  plugin/
-    plugin.go               # Plugin implementation, RPC methods
-    plugin_test.go          # Plugin tests
-
-  pricing/
-    client.go               # Pricing client initialization
-    client_test.go          # Pricing client tests
+cmd/finfocus-plugin-gcp-public/main.go   Entry point: flags, logger, server
+internal/plugin/info.go                  Name, provider, capabilities
+internal/plugin/plugin.go                RPC methods
+internal/plugin/version.go               The only version source
+internal/pricing/zerocost.go             Free resource types, each with its Google source
+internal/pricing/client.go               Pricing client stub
+internal/*_test.go                       Release and registry guard tests
 ```
 
-## Testing Patterns
+## Behavior Rules
 
-### Plugin Tests
+- `Supports` answers false with a reason for a type that has no price. `GetProjectedCost` returns an
+  error for it. Never return `$0` for a missing price: core reads `$0` as a real price.
+- Resource types match by exact Pulumi token or short form, never by substring.
+- A type joins the free table only with an explicit Google statement that it is free. Record the URL,
+  the date read, and what is billed separately. A page that lists no price is not enough, so
+  `compute/network` and `compute/subnetwork` stay unsupported (see [CONTEXT.md](./CONTEXT.md)).
+- Error codes are gRPC status codes. A missing resource, a provider other than `gcp`, an unknown type,
+  and Compute Engine without a SKU are `InvalidArgument`. Compute Engine with a SKU is
+  `FailedPrecondition`. Cloud Storage and Cloud SQL are `Unimplemented`. Core's
+  `GetProjectedCost_InvalidResource` check accepts only `NotFound` or `InvalidArgument` for an unknown
+  type, so do not change that one to `Unimplemented`.
+- Capabilities are listed explicitly in `Info`. Without the list, the SDK infers actual costs and
+  pricing specs from methods that only return `Unimplemented`, and conformance fails.
 
-```go
-func TestName(t *testing.T) {
-    logger := zerolog.New(zerolog.NewConsoleWriter()).With().Timestamp().Logger()
-    client := &pricing.Client{}
-    plugin := NewGCPPublicPlugin("0.1.0-dev", client, logger)
+## Pricing Data (Not Built Yet)
 
-    resp, err := plugin.Name(context.Background(), &pbc.Empty{})
-    require.NoError(t, err)
-    assert.Equal(t, "gcp-public", resp.Name)
-}
-```
+- The catalog is `https://cloudbilling.googleapis.com/v1/services`, then `/v1/services/{id}/skus`. It
+  [requires an API key](https://cloud.google.com/billing/v1/how-tos/catalog-api); without one it
+  returns HTTP 403. The environment variable for the key is not decided, so do not invent one.
+- Resolve a service ID by display name at run time.
+- Google bills
+  [each vCPU and each GB of memory separately](https://cloud.google.com/compute/all-pricing). The
+  catalog has no price per machine type.
+- Test against recorded real responses with the key removed, never hand-written ones.
 
-### Running Tests
+## OpenSpec
+
+OpenSpec is the change process. The CLI is pinned in `mise.toml` as `npm:@fission-ai/openspec`; run it
+as `mise exec -- openspec ...`.
+
+- `openspec/specs/<capability>/spec.md` is current behavior only. Each requirement ends with one
+  `Tested by: TestA, TestB` line, or `Tested by: none (reason)`. `scripts/check-spec-tests.sh` fails
+  when the line is missing or a named test is missing, skipped, or failing.
+- A behavior change goes through propose, apply, verify, and archive (`/opsx:propose` and the
+  `openspec-*` skills). Archive lands in the same commit as the code. A contained fix that changes no
+  requirement skips OpenSpec. `/pick-issue` routes between the two.
+- `openspec/config.yaml` holds the context and rules every artifact reads. The rules that win are in
+  `.specify/memory/constitution.md`.
+- `openspec init` wrote `.claude/skills/openspec-*`, `.claude/commands/opsx/`, `.gemini/`, and
+  `.opencode/`. Refresh them with `openspec update`, not by hand. The 12 workflows come from the
+  user-level OpenSpec profile (`custom`, all workflows); a `core` profile would remove some.
+- The version stays on 1.14.0, as in azure-public. 2.x is out and deliberately not adopted: moving is
+  one decision for the whole plugin family.
+
+The `finfocus-plugin-dev` and `finfocus-plugin-upgrade` skills in `.agents/skills/` and
+`.claude/skills/` are copies from `rshade/finfocus`. `skills-lock.json` records their source. Do not
+edit the copies.
+
+## Conformance
+
+`TestSDKConformance_FreeResource_PassesEveryLevel` runs the SDK suite at all three levels with the
+first entry of the free resource table. Core has its own suite, which runs the binary:
 
 ```bash
-# All tests
-go test -v ./...
-
-# Specific test
-go test -v ./internal/plugin/... -run TestName
-
-# With race detector
-go test -race ./...
-
-# Integration tests
-go test -v -tags=integration ./...
+make build
+finfocus plugin conformance --provider gcp --resource-type compute/firewall \
+  ./finfocus-plugin-gcp-public
 ```
 
-## Important Files and Contracts
+Know its limits:
 
-- **go.mod**: Uses finfocus-spec v0.7.0, Go 1.27.1
-- **Makefile**: Standard targets (build, test, lint, verify, clean)
-- **.golangci.yml**: Strict linting configuration (copied from aws-public)
-- **mise.toml**: Tool pinning (Go 1.27.1, golangci-lint 2.14.0)
+- Passing with a free firewall rule proves the protocol, not pricing. No price is checked.
+- Always pass `--provider` and `--resource-type`. The built-in probe is an AWS instance, so without
+  them core also skips `GetProjectedCost_ValidResource` and `Batch_Handling`.
+- Three checks always skip here: `GetProjectedCost_PermissionDenied`, `_InternalError`, and
+  `_Unavailable`. They run only with core's built-in AWS probe.
+- `finfocus plugin certify` cannot pass here. It counts a skip as a failure and has no `--provider`
+  flag.
 
-## Error Handling
+## Manifests
 
-Use pluginsdk error codes from proto:
+`manifest.json` and `manifest.yaml` are generated from `Info` and the free resource table. Regenerate
+them after a change to either, or after a `finfocus-spec` upgrade:
 
-- `ERROR_CODE_UNSUPPORTED_REGION`: Resource region not supported
-- `ERROR_CODE_INVALID_RESOURCE`: Missing required fields
-- `ERROR_CODE_UNSPECIFIED`: Generic/unknown error
-
-## Logging
-
-- Use **zerolog** for all logging (never stdout except PORT)
-- Log to **stderr** only
-- Use structured fields for context: `.Str()`, `.Err()`, `.Int()`
-- Log levels: DEBUG (development), INFO (default), WARN (problems), ERROR (failures)
-
-Example:
-
-```go
-logger.Info().
-    Str("resource_type", req.Resource.ResourceType).
-    Str("region", req.Resource.Region).
-    Msg("estimating compute instance cost")
+```bash
+go test ./internal/plugin -run TestManifest_CommittedFiles -update-manifest
 ```
 
-## Pricing Data Sources
+`TestManifest_CommittedFiles_MatchPlugin` compares them byte for byte.
 
-The plugin fetches pricing from:
+## Releases
 
-- **Google Cloud Billing Catalog API**: Public endpoint, REST
-- **API key required**: Uses public pricing data, but the Cloud Billing Catalog API rejects unauthenticated calls (HTTP 403 PERMISSION_DENIED, "Please use API Key"); see TASKS.md
-- **Rate limits**: Reasonable, documented by Google
+Read "Release and tag rules" in [TASKS.md](./TASKS.md) before you touch release tooling. It is
+ask-first.
 
-## Resource Type Support
+- `internal/plugin/version.go` is the only version source. Release Please bumps it and both manifests
+  through `extra-files` in `release-please-config.json`; keep the `x-release-please-version` comment.
+  `main.go` takes its version from there, and GoReleaser overrides it with `-X main.version`.
+- Release Please owns `CHANGELOG.md`, `.release-please-manifest.json`, the tag, and the release. Do
+  not edit or create them by hand. The manifest stays at `0.0.0` until the first release PR merges.
+- Tags are plain `vX.Y.Z`. `release.yml` rejects anything else.
+- `release.yml` installs Go from the `mise.toml` pin, not from `go.mod`, whose 1.27.1 has known
+  standard-library vulnerabilities that govulncheck in CI would not see.
+- `.goreleaser.yaml` has no `release:` section, so GoReleaser keeps the notes Release Please wrote.
+- A squash merge makes the pull request description the commit body, and Release Please parses it. Keep
+  shell blocks out of it.
 
-Supported resource types (normalized forms):
+### Release Token
 
-- `gcp:compute/instance:Instance` or `compute/instance` → Compute Engine VM
-- `gcp:storage/bucket:Bucket` or `storage/bucket` → Cloud Storage
-- `gcp:sql/databaseInstance:DatabaseInstance` or `sql/databaseInstance` → Cloud SQL
+`release-please.yml` uses the repository secret `RELEASE_PLEASE_TOKEN`. Events made with the default
+`GITHUB_TOKEN` do not start other workflows, so without this token a release PR runs no checks and a
+release gets no binaries.
 
-## Common Pitfalls to Avoid
+- **Kind:** a fine-grained personal access token, limited to this repository.
+- **Scopes:** Contents, Pull requests, and Issues read and write; Metadata read.
+- **Expiry:** GitHub shows the date on the token's settings page. When it passes, `Release Please` fails
+  with `Bad credentials`. A missing secret fails with `Input required and not supplied: token`.
+  There is no fallback to `GITHUB_TOKEN`, because an expired token is still a non-empty value and the
+  fallback would never apply.
+- **Rotation:** the owner regenerates the token, updates the secret under Settings, Secrets and
+  variables, Actions, and runs `Release Please` with `workflow_dispatch` to confirm. Agents never read
+  or set it.
 
-- ❌ Don't write to stdout except PORT announcement
-- ❌ Don't use math/rand (use math/rand/v2)
-- ❌ Don't log to log package (use zerolog)
-- ❌ Don't panic in library code (return errors)
-- ❌ Don't ignore error returns
-- ❌ Don't commit code without running `make verify`
+The secret does not exist yet, and neither does the GitHub repository.
 
-## Pre-Commit Checklist
+## Prose and Markdown
 
-Before committing:
+- Vale uses the tracked vocabulary `.vale/styles/config/vocabularies/FinFocus/accept.txt`. An entry
+  also sets casing: write a proper name exactly, and give an ordinary word `(?i)`. Put identifiers in
+  code spans.
+- Vale and markdownlint skip generated files. The same list is in the `Makefile`,
+  `.github/workflows/lint-prose.yml`, and `.markdownlint-cli2.jsonc`; change all three together.
 
-1. Run `make verify` (vet, lint, test)
-2. Run `go mod tidy`
-3. Format code with `make fmt`
-4. Verify no uncommitted changes to generated files
+## Workflows
+
+- **Work a roadmap issue:** `/pick-issue [N]` (`.claude/commands/pick-issue.md`, with a Codex wrapper
+  in `.agents/skills/pick-issue/`). It needs the GitHub repository to exist.
+- **Reviews:** review locally before a push. Never request a GitHub Copilot review.
 
 ## Related Repositories
 
-- **finfocus** (`$REPO_ROOT/../finfocus`): Core FinFocus CLI and host
-- **finfocus-spec** (`$REPO_ROOT/../finfocus-spec`): Protocol buffer definitions and SDK
-- **finfocus-plugin-aws-public** (`$REPO_ROOT/../finfocus-plugin-aws-public`): Reference implementation
-- **finfocus-plugin-azure-public** (`$REPO_ROOT/../finfocus-plugin-azure-public`): Alternative reference
-
-## Performance Targets
-
-- Plugin startup: < 1 second
-- PORT announcement: < 1 second
-- GetProjectedCost RPC: < 100ms
-- Concurrent requests: Full utilization across CPU cores
-
-## When Stuck
-
-If validation fails:
-
-1. Read the error message carefully
-2. Check the affected file and line
-3. Look for similar patterns in aws-public or azure-public
-4. Read the TASKS.md for implementation guidance
-5. Document the blocker if you can't resolve after 3 attempts
-
-## Next Steps
-
-See `TASKS.md` for the complete implementation roadmap with dependency ordering.
+- [FinFocus](https://github.com/rshade/finfocus): the CLI and plugin host
+- [`finfocus-spec`](https://github.com/rshade/finfocus-spec): the protocol and the Go SDK. Protocol
+  changes start there
+- [finfocus-plugin-azure-public](https://github.com/rshade/finfocus-plugin-azure-public): the closest
+  reference. It uses OpenSpec and ships a single binary
+- [finfocus-plugin-aws-public](https://github.com/rshade/finfocus-plugin-aws-public): the multi-region
+  reference
