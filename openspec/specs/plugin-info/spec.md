@@ -54,7 +54,7 @@ Tested by: TestUnservedRPCs_ReturnUnimplemented
 
 The plugin and the SDK server SHALL write their log lines through one logger, which carries the plugin
 name and follows `FINFOCUS_LOG_LEVEL`. Stdout SHALL hold only the `PORT=<n>` line. The SDK warning
-about a legacy `PULUMICOST_*` variable is outside this logger.
+about a legacy variable, such as `LOG_LEVEL` or `PULUMICOST_*`, is outside this logger.
 
 #### Scenario: The SDK answers a call
 

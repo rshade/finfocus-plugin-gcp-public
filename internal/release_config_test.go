@@ -346,6 +346,7 @@ func secretsIn(content string) []string {
 }
 
 func TestChecks_CannotHideFailures(t *testing.T) {
+	assert.Contains(t, readRepoFile(t, ".github", "workflows", "test.yml"), "run: govulncheck ./...")
 	assert.NotRegexp(t, `\|\|\s*(true|:)|2>\s*/dev/null|(?m)^\t@?-`, readRepoFile(t, "Makefile"))
 	for name, content := range workflows(t) {
 		assert.NotContains(t, content, "continue-on-error", name)
