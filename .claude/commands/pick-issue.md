@@ -18,8 +18,8 @@ configuration, skip a hook, or delete a failing test to finish an issue.
 
 ## Phase 0 — Preflight
 
-Read [CLAUDE.md](../../CLAUDE.md), [CONTEXT.md](../../CONTEXT.md), and the
-[constitution](../../.specify/memory/constitution.md). Check for additional
+Read [CLAUDE.md](../../CLAUDE.md), [CONTEXT.md](../../CONTEXT.md), and
+[`openspec/config.yaml`](../../openspec/config.yaml). Check for additional
 instructions in the directories you will touch.
 
 ```bash
@@ -178,20 +178,20 @@ archive for a one-line change is ceremony without protection.
 The CLI is pinned in `mise.toml`; run it as `mise exec -- openspec ...`
 inside the worktree. Check `mise exec -- openspec list --json` for an open
 change that already covers the issue and resume it rather than starting a
-second one. Use the skills `openspec init` generated under `.claude/skills/`:
+second one. Use the skills `openspec init` generated under `.agents/skills/`:
 
-1. `openspec-propose` (`/opsx:propose`): write `proposal.md`, `design.md`
+1. `openspec-propose`: write `proposal.md`, `design.md`
    when the change needs one, the delta specs under
    `specs/<capability>/spec.md`, and `tasks.md`. Name the change with a
    kebab-case slug that includes the issue number, such as
    `add-compute-pricing-42`.
-2. `openspec-apply-change` (`/opsx:apply`): work the tasks in order. Tick a
+2. `openspec-apply-change`: work the tasks in order. Tick a
    task in `tasks.md` when its `Verify:` command passes, one task at a time,
    never in bulk before archive.
-3. `openspec-verify-change` (`/opsx:verify`): compare the code with the
+3. `openspec-verify-change`: compare the code with the
    artifacts and fix every real finding. This step is required, and it does
    not replace the Phase 3 review of the diff.
-4. `openspec-archive-change` (`/opsx:archive`): fold the delta specs into
+4. `openspec-archive-change`: fold the delta specs into
    `openspec/specs/` and move the change to `openspec/changes/archive/`.
    Archive lands in the same commit as the code, after verify passes. An
    archive that creates a capability writes `Purpose` as `TBD - created by
@@ -221,7 +221,7 @@ mise exec -- openspec validate "<slug>" --strict --no-interactive
 
 ### Implementation rules (both routes)
 
-The constitution makes TDD non-negotiable: write the failing test first, then
+`openspec/config.yaml` makes TDD non-negotiable: write the failing test first, then
 the implementation. Use table-driven tests named
 `Test<Function>_<Scenario>_<ExpectedOutcome>`. Unit tests replay recorded real
 catalog responses; live calls go behind the `integration` build tag. Keep logs on

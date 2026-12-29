@@ -878,8 +878,6 @@ FINFOCUS_LOG_LEVEL=debug make build && ./finfocus-plugin-gcp-public
 ## Open Questions
 
 - **Environment variable for the Google API key**: not decided. P1.1 decides it.
-- **OpenSpec 2.x**: 2.4.2 is out. The repository stays on 1.14.0, the version azure-public pins, so both plugins share
-  one workflow. Moving is a separate decision for the family.
 
 Closed: GO-2026-6443 (a server panic in gRPC v1.84.0) is fixed by gRPC v1.85.0 and later. This repository uses v1.86.0,
 and govulncheck is a blocking CI step.

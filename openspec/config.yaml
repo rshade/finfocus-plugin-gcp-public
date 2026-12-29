@@ -1,20 +1,47 @@
 schema: spec-driven
+skillsScope: project
 
+# `context` reaches every artifact and operation as required input, and `rules`
+# one artifact. OpenSpec labels `operations` guidance advisory, so a rule that
+# must hold belongs in `context`. When a rule changes, update CLAUDE.md where it
+# repeats the rule.
 context: |
-  Plugin: finfocus-plugin-gcp-public, a FinFocus cost source named gcp-public.
-  Module: github.com/rshade/finfocus-plugin-gcp-public. Spec: finfocus-spec (pluginsdk).
-  Provider is gcp. The only price source is the public Google Cloud Billing Catalog API
-  (https://cloudbilling.googleapis.com/v1/services, then /v1/services/{id}/skus). It needs
-  an API key; an unauthenticated call returns HTTP 403. The environment variable for the
-  key is not decided yet, so do not invent one. The catalog client does not exist yet.
-  No billing-account data, no persistent storage, no embedded price catalog (CONTEXT.md "Hard No's").
-  Compute Engine bills vCPU and memory separately, so a machine type has no single catalog price.
-  Today the plugin quotes only VPC firewall rules and Cloud Routers, which are free (internal/pricing/zerocost.go). An
-  unpriced type is unsupported in Supports and an error in GetProjectedCost, never $0.
-  Rules: .specify/memory/constitution.md (TDD, table-driven tests named
-  Test<Function>_<Scenario>_<ExpectedOutcome>, zerolog to stderr, PORT= only on stdout).
-  Protocol and SDK changes belong in finfocus-spec, not here.
-  Release Please owns CHANGELOG.md and the release manifest. Conventional commits.
+  finfocus-plugin-gcp-public is a FinFocus cost source named gcp-public, for provider gcp.
+  Protocol and SDK changes belong in finfocus-spec and ship there first.
+  These rules win when another document disagrees. A pull request that departs from one says so and why.
+
+  Hard limits (CONTEXT.md explains each one):
+  - Estimates only: no billed spend, and no check that a resource exists.
+  - Every price comes from the public Google Cloud Billing Catalog API. It needs an API key; without
+    one it returns HTTP 403. The environment variable for the key is not decided, so do not invent one.
+  - No billing-account data: no service account, project role, billing export, or contract price.
+  - No persistent storage (an in-memory cache is allowed), no infrastructure mutation, and no embedded
+    price catalog.
+
+  Honest prices (not negotiable):
+  - FinFocus core reads $0 as a real price. A resource the plugin cannot price is unsupported in
+    Supports, with a reason, and an error in GetProjectedCost. It is never $0.
+  - A free type needs a Google page that says it is free, with the URL and the date it was read. It
+    matches by its exact type token, never by substring.
+  - An RPC the plugin does not serve stays out of the capabilities and returns Unimplemented.
+  - billing_detail states the assumptions behind a price.
+
+  Testing (not negotiable):
+  - Write each test before the code and see it fail first.
+  - Never delete, skip, or weaken a failing test, and never loosen lint, test, or CI configuration, to
+    get a passing run.
+  - Unit tests never use the network. Catalog fixtures are recorded real responses, never hand-written.
+  - make verify passes before a merge.
+
+  Accuracy: a fact about Google Cloud carries a source URL, and README.md lists exactly the resource
+  types the plugin answers for.
+
+  Consistent behavior:
+  - Stdout carries one line, PORT=<n>. Logs are structured JSON through zerolog, to stderr.
+  - The server listens on the loopback address only and shuts down on SIGTERM and SIGINT.
+  - gRPC status codes are consistent, and an error names the input at fault.
+  - The version comes only from internal/plugin/version.go.
+  - An API key never appears in a log, an error message, or a fixture.
 
 rules:
   proposal:
@@ -27,12 +54,29 @@ rules:
     - 'A requirement about what the Billing Catalog API returns cites a recorded real response or a dated live check.'
   design:
     - 'Name the price source for every price: the catalog request used and the date.'
+    - 'Compute Engine bills vCPU and memory separately, so a machine type has no single catalog price.'
+    - 'The catalog client sets timeouts, backs off on HTTP 429 and 503, follows every page, and returns an error rather than a partial price.'
+    - 'Google allows a project 300 Cloud Billing API calls per minute, and retries count (https://cloud.google.com/billing/quotas, read 2026-12-28).'
+    - 'Startup to the PORT= line takes under 1 second, and GetProjectedCost under 100 ms when the price is in memory.'
+    - 'Concurrent requests are safe: guard shared state.'
   tasks:
     - 'Each task ends with a "Verify:" command that fails while the task is undone, and the test task comes before the code it proves.'
     - 'Catalog fixtures are recorded real responses with the API key removed, never hand-written ones.'
+    - 'Include the documents the change affects: README.md lists exactly the resource types the plugin answers for, CLAUDE.md follows commands, constraints and workflows, and ROADMAP.md follows the priorities.'
 
 operations:
   apply:
     guidance:
+      - 'Break the code once for each new check, watch the check fail, then restore the code.'
+      - 'Use table-driven tests for variations of one behavior, named Test<Function>_<Scenario>_<ExpectedOutcome>.'
+      - 'Live calls go behind the integration build tag.'
+      - 'When lint, test or CI configuration, including .golangci.yml, blocks a task, report the gap instead of loosening it.'
+      - 'Go code is gofmt-formatted and follows standard Go idioms. Exported names and packages have doc comments, and magic numbers are named constants.'
+      - 'Return or log every error, never drop one. Library code does not panic.'
+      - 'Keep a file under 300 lines. Split a larger one, or say why it stays whole.'
       - 'Mark a task done only after its Verify command passes. Run it; do not infer the result.'
-      - 'Do not loosen lint, test or CI configuration to make a task pass; report the gap instead.'
+  archive:
+    guidance:
+      - 'Before archiving, make verify must pass. It covers the linters, race tests, spec checks, vulnerability scan, build and GoReleaser check.'
+      - 'The archive lands in the same commit as the code. Commits follow Conventional Commits and pass commitlint.'
+      - 'Release Please owns CHANGELOG.md, the release manifest, the tag and the release. Never create or edit them by hand. The rules are in TASKS.md, "Release and tag rules".'

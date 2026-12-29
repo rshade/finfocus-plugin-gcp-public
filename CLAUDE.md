@@ -90,16 +90,18 @@ as `mise exec -- openspec ...`.
 - `openspec/specs/<capability>/spec.md` is current behavior only. Each requirement ends with one
   `Tested by: TestA, TestB` line, or `Tested by: none (reason)`. `scripts/check-spec-tests.sh` fails
   when the line is missing or a named test is missing, skipped, or failing.
-- A behavior change goes through propose, apply, verify, and archive (`/opsx:propose` and the
-  `openspec-*` skills). Archive lands in the same commit as the code. A contained fix that changes no
+- A behavior change goes through propose, apply, verify, and archive (the `openspec-*`
+  skills, or `/openspec` with a plain request). Archive lands in the same commit as the code. A contained fix that changes no
   requirement skips OpenSpec. `/pick-issue` routes between the two.
-- `openspec/config.yaml` holds the context and rules every artifact reads. The rules that win are in
-  `.specify/memory/constitution.md`.
-- `openspec init` wrote `.claude/skills/openspec-*`, `.claude/commands/opsx/`, `.gemini/`, and
-  `.opencode/`. Refresh them with `openspec update`, not by hand. The 12 workflows come from the
+- `openspec/config.yaml` holds the project's rules, and they win when documents disagree. `context`
+  reaches every step as required input, and `rules` one artifact. OpenSpec labels `operations` guidance
+  advisory, so a rule that must hold belongs in `context`. Read the file before a direct fix too. There is no separate constitution.
+- Quote every rule. An unquoted one with a colon parses as a mapping, and OpenSpec drops that whole
+  list with only a warning. Preview a prompt with `openspec instructions <artifact> --change <name>`.
+- `openspec init --scope project` wrote the skills to `.agents/skills/openspec*`, with links from
+  `.claude/skills/`. Refresh them with `openspec update`, not by hand. The 12 workflows come from the
   user-level OpenSpec profile (`custom`, all workflows); a `core` profile would remove some.
-- The version stays on 1.14.0, as in azure-public. 2.x is out and deliberately not adopted: moving is
-  one decision for the whole plugin family.
+- The version is 2.x here, while azure-public still pins 1.14.0. OpenSpec 2.x has no `/opsx:*` commands.
 
 The `finfocus-plugin-dev` and `finfocus-plugin-upgrade` skills in `.agents/skills/` and
 `.claude/skills/` are copies from `rshade/finfocus`. `skills-lock.json` records their source. Do not
