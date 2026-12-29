@@ -1,0 +1,38 @@
+schema: spec-driven
+
+context: |
+  Plugin: finfocus-plugin-gcp-public, a FinFocus cost source named gcp-public.
+  Module: github.com/rshade/finfocus-plugin-gcp-public. Spec: finfocus-spec (pluginsdk).
+  Provider is gcp. The only price source is the public Google Cloud Billing Catalog API
+  (https://cloudbilling.googleapis.com/v1/services, then /v1/services/{id}/skus). It needs
+  an API key; an unauthenticated call returns HTTP 403. The environment variable for the
+  key is not decided yet, so do not invent one. The catalog client does not exist yet.
+  No billing-account data, no persistent storage, no embedded price catalog (CONTEXT.md "Hard No's").
+  Compute Engine bills vCPU and memory separately, so a machine type has no single catalog price.
+  Today the plugin quotes only VPC firewall rules and Cloud Routers, which are free (internal/pricing/zerocost.go). An
+  unpriced type is unsupported in Supports and an error in GetProjectedCost, never $0.
+  Rules: .specify/memory/constitution.md (TDD, table-driven tests named
+  Test<Function>_<Scenario>_<ExpectedOutcome>, zerolog to stderr, PORT= only on stdout).
+  Protocol and SDK changes belong in finfocus-spec, not here.
+  Release Please owns CHANGELOG.md and the release manifest. Conventional commits.
+
+rules:
+  proposal:
+    - 'If the change needs a new field, RPC or documented rule in finfocus-spec, say so and stop: the spec changes first, in its own repository.'
+  specs:
+    - 'End every requirement block, after its last scenario, with one line "Tested by: TestA, TestB" naming top-level Go test functions in a _test.go file, or "Tested by: none (reason)". scripts/check-spec-tests.sh fails otherwise.'
+    - 'A named test must pass in the default build; scripts/check-spec-tests.sh checks this.'
+    - 'Write requirements only for behavior that exists and is tested, never for stubs or skipped cases.'
+    - 'A requirement promises a $0 cost only for a resource that Google documents as free, and names the source URL and the date it was read.'
+    - 'A requirement about what the Billing Catalog API returns cites a recorded real response or a dated live check.'
+  design:
+    - 'Name the price source for every price: the catalog request used and the date.'
+  tasks:
+    - 'Each task ends with a "Verify:" command that fails while the task is undone, and the test task comes before the code it proves.'
+    - 'Catalog fixtures are recorded real responses with the API key removed, never hand-written ones.'
+
+operations:
+  apply:
+    guidance:
+      - 'Mark a task done only after its Verify command passes. Run it; do not infer the result.'
+      - 'Do not loosen lint, test or CI configuration to make a task pass; report the gap instead.'

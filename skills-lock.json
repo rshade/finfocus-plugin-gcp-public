@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "skills": {
+    "finfocus-plugin-dev": {
+      "source": "rshade/finfocus",
+      "ref": "main",
+      "sourceType": "github",
+      "skillPath": "agent-skills/finfocus-plugin-dev/SKILL.md",
+      "computedHash": "960e0e216dc2504621d483fcd492be4b4ca587675dcacc86e43a3ac601dc20b2"
+    },
+    "finfocus-plugin-upgrade": {
+      "source": "rshade/finfocus",
+      "ref": "main",
+      "sourceType": "github",
+      "skillPath": "agent-skills/finfocus-plugin-upgrade/SKILL.md",
+      "computedHash": "0086cc928976b5d3282bdddc12d716977f33a082cf2fdad49a6be2d88df22e27"
+    }
+  }
+}
