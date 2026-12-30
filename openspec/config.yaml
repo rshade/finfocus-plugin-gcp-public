@@ -12,17 +12,21 @@ context: |
 
   Hard limits (CONTEXT.md explains each one):
   - Estimates only: no billed spend, and no check that a resource exists.
-  - Every price comes from the public Google Cloud Billing Catalog API. It needs an API key; without
-    one it returns HTTP 403. The environment variable for the key is not decided, so do not invent one.
+  - Every price comes from the public Google Cloud Billing Catalog API, and every machine type from the
+    Compute Engine API. Only the update-prices command calls them, with the user's own gcloud login.
+    There is no API key.
   - No billing-account data: no service account, project role, billing export, or contract price.
-  - No persistent storage (an in-memory cache is allowed), no infrastructure mutation, and no embedded
-    price catalog.
+  - Only Google's public lists are stored, unchanged, in the user's cache folder. No price list is
+    shipped in the repository or the binary, apart from recorded test entries. No infrastructure mutation.
+  - Without a usable price list, the plugin logs the command that downloads it and exits 1 at launch.
 
   Honest prices (not negotiable):
   - FinFocus core reads $0 as a real price. A resource the plugin cannot price is unsupported in
     Supports, with a reason, and an error in GetProjectedCost. It is never $0.
   - A free type needs a Google page that says it is free, with the URL and the date it was read. It
     matches by its exact type token, never by substring.
+  - A machine series is priced only after its prices were compared with Google's pricing pages, with the
+    date recorded. A type with an unclear or missing rate is refused.
   - An RPC the plugin does not serve stays out of the capabilities and returns Unimplemented.
   - billing_detail states the assumptions behind a price.
 
@@ -41,7 +45,8 @@ context: |
   - The server listens on the loopback address only and shuts down on SIGTERM and SIGINT.
   - gRPC status codes are consistent, and an error names the input at fault.
   - The version comes only from internal/plugin/version.go.
-  - An API key never appears in a log, an error message, or a fixture.
+  - A login token never appears in a log, an error message, or a saved file, and a real project ID never
+    appears in a fixture.
 
 rules:
   proposal:
@@ -57,11 +62,11 @@ rules:
     - 'Compute Engine bills vCPU and memory separately, so a machine type has no single catalog price.'
     - 'The catalog client sets timeouts, backs off on HTTP 429 and 503, follows every page, and returns an error rather than a partial price.'
     - 'Google allows a project 300 Cloud Billing API calls per minute, and retries count (https://cloud.google.com/billing/quotas, read 2026-12-28).'
-    - 'Startup to the PORT= line takes under 1 second, and GetProjectedCost under 100 ms when the price is in memory.'
+    - 'Startup to the PORT= line, which includes reading the price list, takes under 1 second, and GetProjectedCost under 100 ms.'
     - 'Concurrent requests are safe: guard shared state.'
   tasks:
     - 'Each task ends with a "Verify:" command that fails while the task is undone, and the test task comes before the code it proves.'
-    - 'Catalog fixtures are recorded real responses with the API key removed, never hand-written ones.'
+    - 'Catalog fixtures are recorded real responses with the project ID removed, never hand-written ones.'
     - 'Include the documents the change affects: README.md lists exactly the resource types the plugin answers for, CLAUDE.md follows commands, constraints and workflows, and ROADMAP.md follows the priorities.'
 
 operations:

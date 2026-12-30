@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -13,12 +14,15 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rshade/finfocus-spec/sdk/go/pluginsdk"
 
+	"github.com/rshade/finfocus-plugin-gcp-public/internal/catalog"
 	"github.com/rshade/finfocus-plugin-gcp-public/internal/plugin"
 	"github.com/rshade/finfocus-plugin-gcp-public/internal/pricing"
 )
 
 // version is overridden by GoReleaser through -X main.version.
 var version = plugin.Version
+
+const updatePricesCommand = "update-prices"
 
 func main() {
 	if err := run(); err != nil {
@@ -29,19 +33,97 @@ func main() {
 func run() error {
 	flag.Parse()
 
+	logger := newLogger()
+
+	switch command := flag.Arg(0); command {
+	case "":
+		return serve(logger)
+	case updatePricesCommand:
+		return updatePrices(logger)
+	default:
+		err := fmt.Errorf("unknown command %q, the only command is %s", command, updatePricesCommand)
+		logger.Error().Msg(err.Error())
+		return err
+	}
+}
+
+func newLogger() zerolog.Logger {
 	level := zerolog.InfoLevel
 	if lvl := pluginsdk.GetLogLevel(); lvl != "" {
 		if parsed, err := zerolog.ParseLevel(lvl); err == nil {
 			level = parsed
 		}
 	}
+	return pluginsdk.NewPluginLogger(plugin.Name, version, level, nil)
+}
 
-	logger := pluginsdk.NewPluginLogger(plugin.Name, version, level, nil)
+// updatePrices downloads Google's price lists with the user's gcloud login.
+func updatePrices(logger zerolog.Logger) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	pricingClient, err := pricing.NewClient(logger)
+	err := func() error {
+		dir, err := catalog.DefaultDir()
+		if err != nil {
+			return err
+		}
+		login, err := catalog.GcloudLogin(ctx)
+		if err != nil {
+			return err
+		}
+		if err = catalog.NewDownloader(login, logger).Update(ctx, dir); err != nil {
+			return err
+		}
+		logger.Info().Str("folder", dir).Msg("prices are up to date")
+		return nil
+	}()
 	if err != nil {
-		logger.Error().Err(err).Msg("failed to initialize pricing client")
-		return fmt.Errorf("initialize pricing client: %w", err)
+		logger.Error().Msg("prices not updated: " + err.Error())
+	}
+	return err
+}
+
+// loadPrices reads the saved lists. FinFocus core shows only the message of the
+// last log line, so the fix comes in the message and before the details.
+func loadPrices(logger zerolog.Logger) (*pricing.Client, error) {
+	dir, err := catalog.DefaultDir()
+	if err != nil {
+		logger.Error().Msg(err.Error())
+		return nil, err
+	}
+	client, err := pricing.Load(dir, logger)
+	if err == nil {
+		return client, nil
+	}
+
+	problem := err
+	for _, known := range []error{catalog.ErrNotDownloaded, catalog.ErrDamaged} {
+		if errors.Is(err, known) {
+			problem = known
+		}
+	}
+	executable, pathErr := os.Executable()
+	if pathErr != nil {
+		executable = os.Args[0]
+	}
+	logger.Error().
+		Str("details", err.Error()).
+		Msgf("%s, download it with: %s %s", problem, quotePath(executable), updatePricesCommand)
+	return nil, err
+}
+
+// quotePath lets a path with a space survive a paste into a shell.
+func quotePath(path string) string {
+	if strings.Contains(path, " ") {
+		return `"` + path + `"`
+	}
+	return path
+}
+
+func serve(logger zerolog.Logger) error {
+	pricingClient, err := loadPrices(logger)
+	if err != nil {
+		return err
 	}
 
 	logger.Info().Msg("plugin started")

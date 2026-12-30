@@ -30,4 +30,5 @@ specification:
     gcp:
       resource_types:
         - compute/firewall
+        - compute/instance
         - compute/router

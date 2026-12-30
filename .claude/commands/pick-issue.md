@@ -74,7 +74,7 @@ and umbrella issues whose children should be implemented separately. Use
 [ROADMAP.md](../../ROADMAP.md) for context, but confirm issue state on GitHub.
 Protocol and SDK changes belong in `finfocus-spec`; do not define new RPC
 methods or message fields here to bypass a pending spec release. Never add
-billing-account data, persistent storage, an embedded price catalog, or an
+billing-account data, stored data beyond Google's lists, a shipped price catalog, or an
 invented price to satisfy an issue (see [CONTEXT.md](../../CONTEXT.md)).
 
 If the user provided an issue number, inspect that issue directly, including
@@ -138,7 +138,7 @@ issues and PRs, including `finfocus-spec` releases. Old file paths, line numbers
 SKU names, and prices are evidence to investigate, not implementation
 instructions. The Google Cloud Billing Catalog API is the source of truth for
 service, SKU, and unit names; record the query date for any price you cite. It
-needs an API key. If the issue needs a live response and you have no key, say so
+needs a `gcloud` login. If the issue needs a live response and you have none, say so
 and stop. Never write a response by hand.
 
 If the work is already complete, report the implementing commits and tests.
@@ -255,7 +255,7 @@ findings only; read its warnings and fix those on lines you changed.
 `make verify` runs every local gate, including `make vuln` and
 `make release-check`; run it before opening the PR. When the change touches the
 catalog client, also run `make test-integration`. Report a skipped live run (no
-API key or no network) instead of claiming it passed. For protocol changes, run
+`gcloud` login or no network) instead of claiming it passed. For protocol changes, run
 core's conformance suite as [CLAUDE.md](../../CLAUDE.md#conformance) describes.
 
 Review the implementation against the recorded base commit and issue

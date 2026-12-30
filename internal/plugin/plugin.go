@@ -4,6 +4,7 @@ package plugin
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/rshade/finfocus-spec/sdk/go/pluginsdk"
 	pbc "github.com/rshade/finfocus-spec/sdk/go/proto/finfocus/v1"
@@ -17,7 +18,9 @@ const (
 	hoursPerMonth = 730
 	currencyUSD   = "USD"
 
-	serviceCompute = "Compute Engine"
+	typeComputeInstance   = "compute/instance"
+	pulumiComputeInstance = "gcp:compute/instance:Instance"
+
 	serviceStorage = "Cloud Storage"
 	serviceSQL     = "Cloud SQL"
 )
@@ -52,6 +55,13 @@ func (p *GCPPublicPlugin) Supports(_ context.Context, req *pbc.SupportsRequest) 
 		return &pbc.SupportsResponse{Supported: true}, nil
 	}
 
+	if isComputeInstance(resource.GetResourceType()) {
+		if _, err := p.computePrice(resource); err != nil {
+			return &pbc.SupportsResponse{Supported: false, Reason: status.Convert(err).Message()}, nil
+		}
+		return &pbc.SupportsResponse{Supported: true}, nil
+	}
+
 	reason := unsupportedReason(resource.GetResourceType())
 	if service, known := unpricedService(resource.GetResourceType()); known {
 		reason = unpricedReason(service)
@@ -59,12 +69,14 @@ func (p *GCPPublicPlugin) Supports(_ context.Context, req *pbc.SupportsRequest) 
 	return &pbc.SupportsResponse{Supported: false, Reason: reason}, nil
 }
 
+func isComputeInstance(resourceType string) bool {
+	return resourceType == typeComputeInstance || resourceType == pulumiComputeInstance
+}
+
 // unpricedService names the Google Cloud service behind a known resource type
 // that has no price yet.
 func unpricedService(resourceType string) (string, bool) {
 	switch resourceType {
-	case "compute/instance", "gcp:compute/instance:Instance":
-		return serviceCompute, true
 	case "storage/bucket", "gcp:storage/bucket:Bucket":
 		return serviceStorage, true
 	case "sql/databaseInstance", "gcp:sql/databaseInstance:DatabaseInstance":
@@ -105,15 +117,15 @@ func (p *GCPPublicPlugin) GetProjectedCost(
 		return freeResponse(free), nil
 	}
 
-	service, known := unpricedService(resource.GetResourceType())
-	switch {
-	case !known:
-		return nil, status.Error(codes.InvalidArgument, unsupportedReason(resource.GetResourceType()))
-	case service == serviceCompute:
+	if isComputeInstance(resource.GetResourceType()) {
 		return p.estimateComputeInstance(resource)
-	default:
-		return nil, status.Error(codes.Unimplemented, unpricedReason(service))
 	}
+
+	service, known := unpricedService(resource.GetResourceType())
+	if !known {
+		return nil, status.Error(codes.InvalidArgument, unsupportedReason(resource.GetResourceType()))
+	}
+	return nil, status.Error(codes.Unimplemented, unpricedReason(service))
 }
 
 // freeResponse states in billing_detail that the zero is a real price. The
@@ -130,22 +142,35 @@ func freeResponse(free pricing.FreeResource) *pbc.GetProjectedCostResponse {
 func (p *GCPPublicPlugin) estimateComputeInstance(
 	resource *pbc.ResourceDescriptor,
 ) (*pbc.GetProjectedCostResponse, error) {
+	price, err := p.computePrice(resource)
+	if err != nil {
+		return nil, err
+	}
+	detail := fmt.Sprintf(
+		"on-demand list price for %s in %s, downloaded %s: %s, %d hours a month; "+
+			"excludes disks, attached GPUs, licenses, network traffic, and discounts",
+		resource.GetSku(), resource.GetRegion(), price.Downloaded.Format(time.DateOnly), price.Detail, hoursPerMonth)
+	return pluginsdk.NewGetProjectedCostResponse(
+		pluginsdk.WithProjectedCostDetails(price.Hourly, currencyUSD, price.Hourly*hoursPerMonth, detail),
+		pluginsdk.WithProjectedCostPricingCategory(pbc.FocusPricingCategory_FOCUS_PRICING_CATEGORY_STANDARD),
+	), nil
+}
+
+// computePrice returns a gRPC status error, so Supports and GetProjectedCost
+// give the same reason.
+func (p *GCPPublicPlugin) computePrice(resource *pbc.ResourceDescriptor) (pricing.ComputePrice, error) {
 	if resource.GetSku() == "" {
-		return nil, status.Error(codes.InvalidArgument, "SKU (machine type) is required for Compute Engine estimation")
+		return pricing.ComputePrice{}, status.Error(codes.InvalidArgument,
+			"a machine type (SKU) is required for Compute Engine")
 	}
-
-	hourlyRate, found := p.pricingClient.GetComputeEnginePrice(resource.GetRegion(), resource.GetSku())
-	if !found {
-		return nil, status.Error(codes.FailedPrecondition, "pricing data not available for machine type in region")
+	if resource.GetRegion() == "" {
+		return pricing.ComputePrice{}, status.Error(codes.InvalidArgument, "a region is required for Compute Engine")
 	}
-
-	monthlyRate := hourlyRate * hoursPerMonth
-	return &pbc.GetProjectedCostResponse{
-		UnitPrice:     hourlyRate,
-		Currency:      currencyUSD,
-		CostPerMonth:  monthlyRate,
-		BillingDetail: "On-demand Linux, 730 hrs/month (compute only)",
-	}, nil
+	price, err := p.pricingClient.ComputePrice(resource.GetRegion(), resource.GetSku())
+	if err != nil {
+		return pricing.ComputePrice{}, status.Error(codes.NotFound, err.Error())
+	}
+	return price, nil
 }
 
 // GetActualCost is required by pluginsdk.Plugin and always returns Unimplemented.

@@ -7,9 +7,9 @@ Guidance for Claude Code, and for any coding agent, in `finfocus-plugin-gcp-publ
 A FinFocus plugin that estimates Google Cloud costs from public list prices. FinFocus core starts it
 as a child process and calls `finfocus.v1.CostSourceService` over gRPC. Its one name is `gcp-public`.
 
-**State:** the plugin quotes only two free resource types: VPC firewall rules and Cloud Routers
-(`internal/pricing/zerocost.go`). Compute Engine, Cloud Storage, and Cloud SQL answer unsupported,
-because the pricing client has no data source yet. [ROADMAP.md](./ROADMAP.md) has the
+**State:** the plugin prices the Compute Engine machine types whose price was checked against Google's
+pages (`internal/pricing/machines.go`) and quotes two free types: VPC firewall rules and Cloud Routers
+(`internal/pricing/zerocost.go`). Cloud Storage and Cloud SQL answer unsupported. [ROADMAP.md](./ROADMAP.md) has the
 priorities and links the GitHub issues, and [CONTEXT.md](./CONTEXT.md) the boundaries.
 
 ## Commands
@@ -46,12 +46,15 @@ the rest as warnings.
 ## Layout
 
 ```text
-cmd/finfocus-plugin-gcp-public/main.go   Entry point: flags, logger, server
+cmd/finfocus-plugin-gcp-public/main.go   Entry point: flags, logger, server, update-prices
 internal/plugin/info.go                  Name, provider, capabilities
 internal/plugin/plugin.go                RPC methods
 internal/plugin/version.go               The only version source
 internal/pricing/zerocost.go             Free resource types, each with its Google source
-internal/pricing/client.go               Pricing client stub
+internal/pricing/client.go               Loads the saved lists, prices a machine type
+internal/pricing/machines.go             Machine types and the checked series table
+internal/pricing/rates.go                vCPU and memory rates from the SKUs
+internal/catalog/                        gcloud login, download, and saved lists
 internal/*_test.go                       Release and registry guard tests
 ```
 
@@ -64,23 +67,34 @@ internal/*_test.go                       Release and registry guard tests
   the date read, and what is billed separately. A page that lists no price is not enough, so
   `compute/network` and `compute/subnetwork` stay unsupported (see [CONTEXT.md](./CONTEXT.md)).
 - Error codes are gRPC status codes. A missing resource, a provider other than `gcp`, an unknown type,
-  and Compute Engine without a SKU are `InvalidArgument`. Compute Engine with a SKU is
-  `FailedPrecondition`. Cloud Storage and Cloud SQL are `Unimplemented`. Core's
+  and Compute Engine without a SKU or region are `InvalidArgument`. A machine type without a price is
+  `NotFound`. Cloud Storage and Cloud SQL are `Unimplemented`. Core's
   `GetProjectedCost_InvalidResource` check accepts only `NotFound` or `InvalidArgument` for an unknown
   type, so do not change that one to `Unimplemented`.
 - Capabilities are listed explicitly in `Info`. Without the list, the SDK infers actual costs and
   pricing specs from methods that only return `Unimplemented`, and conformance fails.
 
-## Pricing Data (Not Built Yet)
+## Pricing Data
 
-- The catalog is `https://cloudbilling.googleapis.com/v1/services`, then `/v1/services/{id}/skus`. It
-  [requires an API key](https://cloud.google.com/billing/v1/how-tos/catalog-api); without one it
-  returns HTTP 403. The environment variable for the key is not decided, so do not invent one.
-- Resolve a service ID by display name at run time.
+- `update-prices` downloads the lists with the user's `gcloud` login: SKUs from
+  `https://cloudbilling.googleapis.com/v1/services/{id}/skus`, with the service ID found by display
+  name, and machine types from the Compute Engine API. The server never uses the network.
+- The files in the user's cache folder (`os.UserCacheDir()`) hold Google's entries unchanged. Do not
+  reduce them: a new feature should need only new lookup code.
+- List machine types zone by zone. On 2026-12-29 the aggregated list, and `gcloud compute
+  machine-types list`, left out about 500 of 38,633 entries without a warning.
 - Google bills
-  [each vCPU and each GB of memory separately](https://cloud.google.com/compute/all-pricing). The
-  catalog has no price per machine type.
-- Test against recorded real responses with the key removed, never hand-written ones.
+  [each vCPU and each GB of memory separately](https://cloud.google.com/compute/all-pricing). Only the
+  wording of a SKU, such as `N2 Instance Core running in Americas`, links it to a machine series.
+- Guessing from that wording gives wrong prices. `m4-ultramem-224` has its own rate, and
+  so has `h4d-megamem-192`. `n1-megamem-96` is an old name of a memory-optimized type. So `checkedSeries`
+  lists exact families, not name prefixes. Before you add one, compare all its types with
+  [Google's pages](https://cloud.google.com/products/compute/pricing), in every region: some types are
+  not sold in `us-central1`, and the page source holds the prices of all regions. A match with another tool is not
+  enough: `gcosts` gives `m4n-ultramem-224` the ordinary M4N rate.
+- `c3d-highcpu` estimates are 0.4% below Google's page, which rounds the memory up.
+- Test against recorded real responses with the project ID removed, never hand-written ones. Tests set
+  `XDG_CACHE_HOME`, so the binary tests need Linux.
 
 ## OpenSpec
 
@@ -116,11 +130,14 @@ first entry of the free resource table. Core has its own suite, which runs the b
 make build
 finfocus plugin conformance --provider gcp --resource-type compute/firewall \
   ./finfocus-plugin-gcp-public
+finfocus plugin conformance --provider gcp --resource-type compute/instance \
+  --sku n2-standard-4 --region us-central1 ./finfocus-plugin-gcp-public
 ```
 
 Know its limits:
 
-- Passing with a free firewall rule proves the protocol, not pricing. No price is checked.
+- The plugin needs a price list to start, so run `./finfocus-plugin-gcp-public update-prices` once first.
+- Passing proves the protocol, not pricing. No price is checked.
 - Always pass `--provider` and `--resource-type`. The built-in probe is an AWS instance, so without
   them core also skips `GetProjectedCost_ValidResource` and `Batch_Handling`.
 - Three checks always skip here: `GetProjectedCost_PermissionDenied`, `_InternalError`, and
@@ -130,8 +147,8 @@ Know its limits:
 
 ## Manifests
 
-`manifest.json` and `manifest.yaml` are generated from `Info` and the free resource table. Regenerate
-them after a change to either, or after a `finfocus-spec` upgrade:
+`manifest.json` and `manifest.yaml` are generated from `Info`, the free resource table, and
+`compute/instance`. Regenerate them after a change to any of these, or after a `finfocus-spec` upgrade:
 
 ```bash
 go test ./internal/plugin -run TestManifest_CommittedFiles -update-manifest

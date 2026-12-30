@@ -6,8 +6,9 @@ and [`openspec/config.yaml`](./openspec/config.yaml) the rules that win when doc
 
 ## Current State
 
-The plugin quotes only VPC firewall rules and Cloud Routers, which are free. Compute Engine, Cloud Storage, and Cloud SQL are
-unsupported: there is no price client yet. Do not describe them as working.
+The plugin prices Compute Engine machine types that were checked against Google's pages, and quotes VPC
+firewall rules and Cloud Routers, which are free. Cloud Storage and Cloud SQL are unsupported. Do not
+describe them as working.
 
 ## Commands
 
@@ -27,9 +28,9 @@ Tools come from `mise.toml`. Outside an activated mise shell, prefix a command w
 
 - Never invent a price, a SKU, or a Google response. An unpriced type is unsupported in `Supports`
   and an error in `GetProjectedCost`, never `$0`.
-- Use the public Billing Catalog only. No billing-account data and no `gcloud` credentials.
-- The catalog needs an API key. The name of its environment variable is not decided, so do not
-  make one up in code or docs.
+- Use Google's public lists only, never billing-account data. Only `update-prices` calls Google, with
+  the user's `gcloud` login. Never log or save the token.
+- Do not commit a price list. Test fixtures hold a few recorded entries.
 - Write the failing test first. Do not delete, skip, or loosen a check to get a passing run.
 - Print nothing to stdout. The SDK writes the one `PORT=<n>` line. Logs go to stderr with `zerolog`.
 - Do not edit `CHANGELOG.md`, `.release-please-manifest.json`, or the version line, and do not

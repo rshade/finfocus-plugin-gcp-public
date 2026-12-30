@@ -12,7 +12,7 @@ version, resource types, capabilities, and methods they list match what the plug
 `manifest.json` and `manifest.yaml` SHALL equal, byte for byte, `pluginsdk.MarshalManifestJSON` and
 `pluginsdk.MarshalManifestYAML` of the expected manifest. That manifest SHALL take its name, version,
 provider, and capabilities from the plugin info, its spec version from `pluginsdk.SpecVersion` without
-the `v` prefix, and its resource types from the free resource table.
+the `v` prefix, and its resource types from the free resource table plus `compute/instance`.
 
 #### Scenario: The plugin changes without regenerating
 

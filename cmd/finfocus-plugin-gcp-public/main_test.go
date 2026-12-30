@@ -27,6 +27,16 @@ const startupTimeout = 10 * time.Second
 
 const runMainEnv = "GCP_PUBLIC_TEST_RUN_MAIN"
 
+// recordedPrices is an absolute path, because Go ignores a relative cache folder.
+// os.UserCacheDir reads XDG_CACHE_HOME on Linux, where CI runs.
+var recordedPrices = func() string {
+	path, err := filepath.Abs("../../internal/catalog/testdata")
+	if err != nil {
+		panic(err)
+	}
+	return path
+}()
+
 // TestMain lets the test binary act as the plugin. A plugin built by a child
 // "go build" is invisible to the go test cache, which would then report a stale
 // pass after main.go changes.
@@ -47,7 +57,7 @@ func pluginEnv() []string {
 			env = append(env, entry)
 		}
 	}
-	return append(env, runMainEnv+"=1")
+	return append(env, runMainEnv+"=1", "XDG_CACHE_HOME="+recordedPrices)
 }
 
 type runningPlugin struct {
@@ -187,4 +197,65 @@ func TestBinary_PortFlag_IsUsed(t *testing.T) {
 	require.NoError(t, err)
 	running := startCommand(t, exec.CommandContext(t.Context(), testBinary, "--port", port))
 	assert.Equal(t, port, running.port)
+}
+
+// runToExit runs the plugin until it stops by itself.
+func runToExit(t *testing.T, env []string, args ...string) (int, string, string) {
+	t.Helper()
+	testBinary, err := os.Executable()
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), startupTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, testBinary, args...)
+	cmd.Env = append(pluginEnv(), env...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	_ = cmd.Run()
+	require.NoError(t, ctx.Err(), "the plugin must exit by itself")
+	return cmd.ProcessState.ExitCode(), stdout.String(), stderr.String()
+}
+
+func TestBinary_NoUsablePriceList_ExitsOneAndNamesTheFix(t *testing.T) {
+	testBinary, err := os.Executable()
+	require.NoError(t, err)
+
+	damaged := t.TempDir()
+	folder := filepath.Join(damaged, "finfocus-plugin-gcp-public")
+	require.NoError(t, os.Mkdir(folder, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, "compute-engine-skus.json"), []byte("{"), 0o600))
+
+	for name, tt := range map[string]struct{ cache, message string }{
+		"never downloaded": {t.TempDir(), "no price list found"},
+		"damaged":          {damaged, "price list is damaged"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// The level must not hide the reason for the exit.
+			code, stdout, stderr := runToExit(t, []string{"XDG_CACHE_HOME=" + tt.cache, "FINFOCUS_LOG_LEVEL=error"})
+			assert.Equal(t, 1, code)
+			assert.Empty(t, stdout)
+			assert.Equal(t, 1, strings.Count(stderr, "\n"), stderr)
+			assert.Contains(t, stderr, tt.message)
+			assert.Contains(t, stderr, testBinary+" update-prices")
+		})
+	}
+}
+
+func TestBinary_UpdatePricesWithoutGcloud_ExitsOne(t *testing.T) {
+	cache := t.TempDir()
+	code, stdout, stderr := runToExit(t, []string{"XDG_CACHE_HOME=" + cache, "PATH=" + t.TempDir()}, "update-prices")
+	assert.Equal(t, 1, code)
+	assert.Empty(t, stdout)
+	assert.Contains(t, stderr, "gcloud is not installed")
+	assert.NotContains(t, stderr, "PORT=")
+}
+
+func TestBinary_UnknownCommand_ExitsOne(t *testing.T) {
+	code, _, stderr := runToExit(t, nil, "update-price")
+	assert.Equal(t, 1, code)
+	assert.Contains(t, stderr, "update-price")
+}
+
+func TestQuotePath_WithSpace_IsQuoted(t *testing.T) {
+	assert.Equal(t, "/opt/plugin", quotePath("/opt/plugin"))
+	assert.Equal(t, `"/my dir/plugin"`, quotePath("/my dir/plugin"))
 }
