@@ -14,7 +14,15 @@ import (
 )
 
 func TestSDKConformance_FreeResource_PassesEveryLevel(t *testing.T) {
-	sample := descriptor("gcp", sampleFreeResource(t).PulumiType)
+	requireConformance(t, descriptor("gcp", sampleFreeResource(t).PulumiType))
+}
+
+func TestSDKConformance_ComputeInstance_PassesEveryLevel(t *testing.T) {
+	requireConformance(t, computeInstance("gcp:compute/instance:Instance", "us-central1", "n2-standard-4"))
+}
+
+func requireConformance(t *testing.T, sample *pbc.ResourceDescriptor) {
+	t.Helper()
 	served := pluginsdk.NewServerWithOptions(newTestPlugin(t), nil, nil, Info(Version))
 
 	for _, level := range []sdktesting.ConformanceLevel{

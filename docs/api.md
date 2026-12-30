@@ -11,7 +11,7 @@ them.
 | `Name` | Returns `gcp-public`. |
 | `GetPluginInfo` | Returns the name, the version, the `finfocus-spec` version, the provider `gcp`, and one capability: projected costs. |
 | `Supports` | Says whether the plugin can price a resource, with a reason when it cannot. |
-| `GetProjectedCost` | Returns a cost for a free resource type, and an error for anything else. |
+| `GetProjectedCost` | Returns a cost for a priced Compute Engine instance or a free resource type, and an error for anything else. |
 | `GetActualCost`, `GetPricingSpec`, `EstimateCost` | Not served. They return `UNIMPLEMENTED` and are not in the capabilities. |
 | Any other method | Not implemented here. The SDK answers with its default, such as an empty list or a per-item error in `BatchCost`. |
 
@@ -19,6 +19,12 @@ them.
 
 A type matches only when the whole string equals the Pulumi token or the short form. Matching is
 case-sensitive.
+
+A Compute Engine instance is `gcp:compute/instance:Instance` or `compute/instance`. The plugin reads its
+machine type from `sku` and its region from `region`. `unit_price` is the hourly on-demand price,
+`cost_per_month` is 730 hours, and `billing_detail` gives the rates, the download date, and what is left
+out. `Supports` answers true exactly when there is a price. The [README](../README.md#compute-engine-instances)
+lists the priced series.
 
 These types are free, each with a Google page as its source in `internal/pricing/zerocost.go`:
 
@@ -38,7 +44,6 @@ These types are known but have no price yet, so `Supports` answers false:
 
 | Service | Pulumi token | Short form |
 | --- | --- | --- |
-| Compute Engine | `gcp:compute/instance:Instance` | `compute/instance` |
 | Cloud Storage | `gcp:storage/bucket:Bucket` | `storage/bucket` |
 | Cloud SQL | `gcp:sql/databaseInstance:DatabaseInstance` | `sql/databaseInstance` |
 
@@ -52,8 +57,8 @@ price is missing.
 | No request or no resource | `INVALID_ARGUMENT` |
 | Provider is not `gcp` | `INVALID_ARGUMENT` |
 | Unknown resource type | `INVALID_ARGUMENT` |
-| Compute Engine without a SKU (machine type) | `INVALID_ARGUMENT` |
-| Compute Engine with a SKU | `FAILED_PRECONDITION` |
+| Compute Engine without a SKU (machine type) or region | `INVALID_ARGUMENT` |
+| Compute Engine machine type without a price in the region | `NOT_FOUND` |
 | Cloud Storage, Cloud SQL | `UNIMPLEMENTED` |
 
 `Supports` returns `INVALID_ARGUMENT` when the resource is missing. In every other case it succeeds,

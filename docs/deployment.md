@@ -17,6 +17,13 @@ cp finfocus-plugin-gcp-public "$DIR/"
 printf '{"name": "gcp-public", "version": "%s"}\n' "$VERSION" > "$DIR/plugin.manifest.json"
 ```
 
+Download the prices once. The plugin doesn't start without them, and
+[configuration.md](./configuration.md#price-list) has the details:
+
+```bash
+"$DIR/finfocus-plugin-gcp-public" update-prices
+```
+
 Then check that core can see it and start it:
 
 ```bash

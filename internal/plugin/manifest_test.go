@@ -36,7 +36,7 @@ func expectedManifest() *pbc.PluginManifest {
 	}
 
 	free := pricing.FreeResources()
-	resourceTypes := make([]string, 0, len(free))
+	resourceTypes := []string{typeComputeInstance}
 	for _, resource := range free {
 		resourceTypes = append(resourceTypes, resource.Canonical)
 	}

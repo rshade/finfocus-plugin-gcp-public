@@ -17,7 +17,7 @@ import (
 
 func newTestPlugin(t *testing.T) *GCPPublicPlugin {
 	t.Helper()
-	client, err := pricing.NewClient(zerolog.Nop())
+	client, err := pricing.Load("../catalog/testdata/finfocus-plugin-gcp-public", zerolog.Nop())
 	require.NoError(t, err)
 	return NewGCPPublicPlugin(client)
 }
@@ -37,6 +37,10 @@ func descriptor(provider, resourceType string) *pbc.ResourceDescriptor {
 		ResourceType: resourceType,
 		Region:       "us-central1",
 	}
+}
+
+func computeInstance(resourceType, region, machineType string) *pbc.ResourceDescriptor {
+	return &pbc.ResourceDescriptor{Provider: "gcp", ResourceType: resourceType, Region: region, Sku: machineType}
 }
 
 func TestInfo_ReportsPluginIdentity(t *testing.T) {
@@ -66,8 +70,6 @@ func TestSupports_UnsupportedResource_ReturnsFalseWithReason(t *testing.T) {
 		resourceType string
 		reason       string
 	}{
-		{"compute token", "gcp", "gcp:compute/instance:Instance", "Compute Engine pricing isn't available yet"},
-		{"compute canonical", "gcp", "compute/instance", "Compute Engine pricing isn't available yet"},
 		{"storage token", "gcp", "gcp:storage/bucket:Bucket", "Cloud Storage pricing isn't available yet"},
 		{"storage canonical", "gcp", "storage/bucket", "Cloud Storage pricing isn't available yet"},
 		{
@@ -111,10 +113,59 @@ func TestSupports_UnsupportedResource_ReturnsFalseWithReason(t *testing.T) {
 	}
 }
 
-func TestGetProjectedCost_UnpriceableRequest_ReturnsError(t *testing.T) {
-	withSKU := descriptor("gcp", "gcp:compute/instance:Instance")
-	withSKU.Sku = "n1-standard-1"
+func TestSupports_UnpricedInstance_ReturnsFalseWithReason(t *testing.T) {
+	for _, tt := range []struct{ machineType, region, reason string }{
+		{"", "us-central1", "machine type"},
+		{"n2-standard-4", "", "region"},
+		{"n1-megamem-96", "us-central1", "not checked"},
+		{"n2-standard-4", "europe-west1", "not offered"},
+	} {
+		t.Run(tt.reason, func(t *testing.T) {
+			resp, err := newTestPlugin(t).Supports(context.Background(), &pbc.SupportsRequest{
+				Resource: computeInstance("compute/instance", tt.region, tt.machineType),
+			})
+			require.NoError(t, err)
+			assert.False(t, resp.GetSupported())
+			assert.Contains(t, resp.GetReason(), tt.reason)
+		})
+	}
+}
 
+func TestSupports_ComputeInstance_AgreesWithProjectedCost(t *testing.T) {
+	p := newTestPlugin(t)
+	for _, resourceType := range []string{"compute/instance", "gcp:compute/instance:Instance"} {
+		for _, machineType := range []string{"n2-standard-4", "e2-micro", "f1-micro", "n1-megamem-96", "made-up-4"} {
+			t.Run(resourceType+" "+machineType, func(t *testing.T) {
+				resource := computeInstance(resourceType, "us-central1", machineType)
+				supports, err := p.Supports(context.Background(), &pbc.SupportsRequest{Resource: resource})
+				require.NoError(t, err)
+				cost, err := p.GetProjectedCost(context.Background(), projectedRequest(resource))
+				assert.Equal(t, err == nil, supports.GetSupported())
+				assert.Equal(t, err == nil, cost.GetCostPerMonth() > 0)
+			})
+		}
+	}
+}
+
+func TestGetProjectedCost_ComputeInstance_ReturnsPriceAndAssumptions(t *testing.T) {
+	resp, err := newTestPlugin(t).GetProjectedCost(context.Background(),
+		projectedRequest(computeInstance("gcp:compute/instance:Instance", "us-central1", "n2-standard-4")))
+	require.NoError(t, err)
+	require.NoError(t, pluginsdk.ValidateGetProjectedCostResponse(resp))
+	assert.InDelta(t, 0.194236, resp.GetUnitPrice(), 1e-9)
+	assert.InDelta(t, 141.79, resp.GetCostPerMonth(), 0.005)
+	assert.Equal(t, "USD", resp.GetCurrency())
+	assert.Equal(t, pbc.FocusPricingCategory_FOCUS_PRICING_CATEGORY_STANDARD, resp.GetPricingCategory())
+	for _, part := range []string{
+		"on-demand list price", "n2-standard-4", "us-central1", "4 vCPU at $0.031611/hour",
+		"16 GiB at $0.004237/hour", "730 hours", "2026-12-29",
+		"excludes disks, attached GPUs, licenses, network traffic, and discounts",
+	} {
+		assert.Contains(t, resp.GetBillingDetail(), part)
+	}
+}
+
+func TestGetProjectedCost_UnpriceableRequest_ReturnsError(t *testing.T) {
 	tests := []struct {
 		name string
 		req  *pbc.GetProjectedCostRequest
@@ -139,7 +190,15 @@ func TestGetProjectedCost_UnpriceableRequest_ReturnsError(t *testing.T) {
 			codes.InvalidArgument,
 		},
 		{"compute without SKU", projectedRequest(descriptor("gcp", "compute/instance")), codes.InvalidArgument},
-		{"compute with SKU", projectedRequest(withSKU), codes.FailedPrecondition},
+		{
+			"compute without region", projectedRequest(computeInstance("compute/instance", "", "n2-standard-4")),
+			codes.InvalidArgument,
+		},
+		{
+			"compute without a price",
+			projectedRequest(computeInstance("compute/instance", "us-central1", "n1-megamem-96")),
+			codes.NotFound,
+		},
 		{"storage", projectedRequest(descriptor("gcp", "gcp:storage/bucket:Bucket")), codes.Unimplemented},
 		{
 			"sql", projectedRequest(descriptor("gcp", "gcp:sql/databaseInstance:DatabaseInstance")),
